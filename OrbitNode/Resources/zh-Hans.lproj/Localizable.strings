@@ -1,0 +1,383 @@
+/* Language */
+"language.system" = "跟随系统";
+"language.section" = "界面语言";
+"language.picker" = "显示语言";
+"language.footer" = "默认跟随 iPhone 系统语言，也可在此即时切换简体中文或英文界面。";
+
+/* Common */
+"common.done" = "完成";
+"common.cancel" = "取消";
+"common.save" = "保存";
+"common.close" = "关闭";
+"common.delete" = "删除";
+"common.edit" = "编辑";
+"common.copy" = "复制";
+"common.paste" = "粘贴";
+"common.clear" = "清空";
+"common.refresh" = "刷新";
+"common.ok" = "好的";
+"common.all" = "全部";
+"common.sample" = "示例";
+"common.unconfigured" = "未配置";
+"common.configured_keychain" = "已存入 Keychain";
+"common.count_nodes" = "%d 台";
+
+/* Providers */
+"provider.aliyun" = "阿里云";
+"provider.other" = "其他";
+
+/* Billing Cycle */
+"cycle.monthly" = "月付";
+"cycle.quarterly" = "季付";
+"cycle.yearly" = "年付";
+"cycle.payg" = "按量计费";
+"cycle.free" = "免费额度";
+"cycle.unit.monthly" = "/月";
+"cycle.unit.quarterly" = "/季";
+"cycle.unit.yearly" = "/年";
+"cycle.unit.payg" = "/按量";
+
+/* Probe State */
+"probe.unknown" = "未检测";
+"probe.probing" = "探测中";
+"probe.probing_dots" = "探测中...";
+"probe.online" = "在线";
+"probe.offline_full" = "超时/离线";
+"probe.offline_short" = "离线";
+"probe.err.invalid_host" = "无效主机地址";
+"probe.err.invalid_port" = "无效端口";
+"probe.err.cancelled" = "已取消";
+"probe.err.timeout" = "连接超时";
+"probe.err.conn_cancelled" = "连接已取消";
+
+/* Renewal */
+"renewal.overdue" = "已逾期 %d 天";
+"renewal.today" = "今日到期";
+"renewal.remaining" = "剩余 %d 天";
+
+/* Continents */
+"continent.asia" = "亚洲";
+"continent.north_america" = "北美洲";
+"continent.europe" = "欧洲";
+"continent.oceania" = "大洋洲";
+"continent.south_america" = "南美洲";
+"continent.africa" = "非洲";
+
+/* Top Status Bar & Globe */
+"hud.online_summary" = "%d / %d 在线";
+"hud.probing_all" = "正在全局 TCP 测速...";
+"hud.expiring_soon" = "%d 台即将到期";
+"hud.subtitle_global" = "OrbitNode · 全球节点";
+"hud.filter_prefix" = "筛选：%@";
+"hud.a11y.probe_all" = "一键全局测速";
+"hud.a11y.billing" = "云账单与节点同步";
+"hud.a11y.settings" = "设置与导入导出";
+"hud.a11y.add" = "添加服务器";
+"hud.a11y.reset_globe" = "重置全球 3D 视角";
+
+/* Drawer */
+"drawer.title" = "服务器列表";
+"drawer.expand" = "展开";
+"drawer.collapse" = "收起";
+"drawer.sample_banner" = "含 %d 台示例节点";
+"drawer.clear_sample" = "清空示例";
+"drawer.empty_all" = "暂无服务器节点";
+"drawer.empty_filtered" = "该云厂商下暂无服务器";
+"drawer.view_all" = "查看全部节点";
+"drawer.add_first" = "添加第一台服务器";
+
+/* Detail Sheet */
+"detail.not_found" = "服务器已不存在";
+"detail.probe_now" = "立即测速";
+"detail.probing" = "测速中...";
+"detail.delete_a11y" = "删除服务器";
+"detail.delete_confirm_title" = "确认删除服务器？";
+"detail.delete_confirm_msg" = "将从本地永久移除「%@」，该操作无法撤销。";
+"detail.section.network" = "网络信息";
+"detail.public_ip" = "公网 IP";
+"detail.probe_port" = "探测端口";
+"detail.last_checked" = "最近检测";
+"detail.never_checked" = "尚未检测";
+"detail.relocating_ip" = "正在按 IP 获取位置...";
+"detail.relocate_ip" = "按公网 IP 更新地理位置";
+"detail.section.hardware" = "硬件配置";
+"detail.cpu" = "CPU";
+"detail.cpu_value" = "%d 核";
+"detail.memory" = "内存";
+"detail.disk" = "磁盘";
+"detail.traffic" = "月流量限额";
+"detail.traffic_unlimited" = "未限制";
+"detail.section.billing" = "账单与续费";
+"detail.cost" = "费用";
+"detail.next_renewal" = "下次续费日期";
+"detail.no_renewal" = "无需续费 / 未设置";
+"detail.renewal_alert" = "续费提醒：%@（距到期 ≤ 7 天）";
+"detail.renewal_countdown" = "到期倒计时";
+"detail.section.notes" = "备注信息";
+"detail.notes_empty" = "暂无备注，点击上方「编辑」可补充已部署服务或用途说明。";
+
+/* Editor Sheet */
+"editor.title_add" = "添加服务器";
+"editor.title_edit" = "编辑服务器";
+"editor.locating_btn" = "定位中...";
+"editor.section.basic" = "基本信息";
+"editor.name_placeholder" = "服务器名称（如 Tokyo Relay）";
+"editor.provider" = "云厂商";
+"editor.section.network" = "网络与 TCP 探测";
+"editor.ip_placeholder" = "公网 IP 或域名（如 1.1.1.1）";
+"editor.port" = "探测端口";
+"editor.quick_ports" = "常用端口";
+"editor.section.coords" = "3D 地球坐标";
+"editor.locate_by_ip" = "根据公网 IP 自动获取位置";
+"editor.locating_by_ip" = "正在根据 IP 获取地理位置...";
+"editor.region_placeholder" = "城市 / 地区名称（定位后自动填充）";
+"editor.latitude" = "纬度 (-90 ~ 90)";
+"editor.longitude" = "经度 (-180 ~ 180)";
+"editor.coord_placeholder" = "自动获取或手动输入";
+"editor.pick_preset" = "或从常见云机房坐标库选择";
+"editor.coords_footer" = "留空经纬度直接点「保存」时，也会自动尝试通过公网 IP 定位；内网 IP 或需微调时可手动输入或从机房库选择。";
+"editor.section.hardware" = "硬件配置";
+"editor.cpu_cores" = "CPU 核数";
+"editor.memory_gb" = "内存 (GB)";
+"editor.quick_memory" = "快捷内存";
+"editor.disk_gb" = "磁盘 (GB)";
+"editor.toggle_traffic" = "设置月流量限额";
+"editor.traffic_gb" = "月流量限额 (GB)";
+"editor.section.billing" = "账单与续费";
+"editor.billing_cycle" = "计费周期";
+"editor.currency" = "币种";
+"editor.price_format" = "费用 (%@)";
+"editor.toggle_renewal" = "记录下次续费日期";
+"editor.renewal_date" = "下次续费日期";
+"editor.section.notes" = "备注信息";
+"editor.alert_invalid_title" = "信息不完整";
+"editor.alert_invalid_fallback" = "请检查输入内容";
+"editor.geo_fallback_error" = "未能通过 IP 获取坐标，请手动输入经纬度或从机房库选择。";
+"editor.preset_applied" = "已填入机房坐标：%@";
+"editor.geo_located" = "已定位：%@";
+"editor.custom_location" = "自定义位置";
+
+/* Region Picker */
+"region_picker.title" = "选择常见云机房";
+"region_picker.prompt" = "搜索机房（如 俄勒冈 / 东京 / GCP / 香港）";
+
+/* Form Validation Errors */
+"form.err.empty_name" = "请输入服务器名称。";
+"form.err.empty_ip" = "请输入公网 IP 或主机地址。";
+"form.err.invalid_port" = "探测端口需为 1 - 65535 之间的整数。";
+"form.err.invalid_lat" = "纬度需为 -90 到 90 之间的数值。";
+"form.err.invalid_lon" = "经度需为 -180 到 180 之间的数值。";
+"form.err.invalid_mem" = "内存容量需大于 0 GB。";
+"form.err.invalid_disk" = "磁盘容量需为大于 0 的整数（GB）。";
+"form.err.invalid_traffic" = "月流量限额需为大于 0 的整数（GB）。";
+"form.err.invalid_price" = "费用金额不能为负数。";
+
+/* Settings Sheet */
+"settings.title" = "数据与设置";
+"settings.section.cloud" = "云账单与 API 接入";
+"settings.cloud_dashboard" = "云账单与节点同步";
+"settings.cloud_credentials" = "云厂商凭据管理（Keychain）";
+"settings.cloud_guide" = "内置云厂商 API 接入指南";
+"settings.relocate_all" = "按公网 IP 校准全部节点位置";
+"settings.relocating_all" = "正在按 IP 校准节点位置...";
+"settings.cloud_footer" = "GCP / DigitalOcean / Vultr / AWS / 阿里云均支持原生账单查询与服务器一键同步；凭据加密存于 Keychain，导出 JSON 绝不包含密钥。";
+"settings.section.export" = "JSON 导出与备份";
+"settings.saved_nodes" = "当前已保存节点";
+"settings.copy_all_json" = "一键复制全部服务器 JSON";
+"settings.share_json" = "分享或保存 JSON 文本";
+"settings.share_subject" = "OrbitNode 服务器备份";
+"settings.share_message" = "OrbitNode 导出的服务器 JSON 配置";
+"settings.preview_json" = "预览导出 JSON";
+"settings.export_footer" = "数据完全存储在本地设备中，导出 JSON 可用于备份或迁移至其他 iPhone。";
+"settings.section.import" = "JSON 批量导入";
+"settings.import_mode" = "导入方式";
+"settings.import_append" = "追加合并";
+"settings.import_replace" = "覆盖全部";
+"settings.paste_clipboard" = "粘贴剪贴板";
+"settings.copy_ai_template" = "复制 AI 模板";
+"settings.import_placeholder" = "在此粘贴 JSON 数组（支持直接粘贴带 ```json 代码块的 AI 输出）...";
+"settings.validate_import" = "校验并导入服务器配置";
+"settings.import_footer" = "宽容解析：省略 id、notes、monthlyTrafficGB 等可选字段或使用 YYYY-MM-DD 日期格式均可正常导入。";
+"settings.section.sample" = "示例数据管理";
+"settings.clear_sample" = "清空示例数据";
+"settings.cleared" = "已清空";
+"settings.restore_sample" = "重新载入 4 台示例服务器";
+"settings.section.about" = "关于 OrbitNode";
+"settings.version" = "版本";
+"settings.probe_method" = "探测方式";
+"settings.probe_method_value" = "NWConnection TCP 握手 (3s 超时)";
+"settings.storage_method" = "存储方式";
+"settings.storage_method_value" = "纯本地 JSON + Keychain（零第三方依赖）";
+"settings.confirm_import_title" = "确认导入 %d 台服务器？";
+"settings.confirm_import_replace" = "覆盖导入";
+"settings.confirm_import_append" = "追加导入";
+"settings.confirm_import_replace_tip" = "将清空当前全部节点并替换为导入数据。";
+"settings.confirm_import_append_tip" = "将追加到当前节点列表末尾。";
+"settings.confirm_import_body" = "%@\n\n包含：%@%@";
+"settings.confirm_import_more" = " 等 %d 台";
+"settings.confirm_clear_sample_title" = "清空示例数据？";
+"settings.confirm_clear_sample_msg" = "仅移除内置示例节点，不会删除你自己手动添加或导入的服务器。";
+
+/* Billing Dashboard */
+"billing.title" = "云账单与节点同步";
+"billing.api_guide_btn" = "API 指南";
+"billing.manage_keys_a11y" = "配置云凭据";
+"billing.hero_title" = "本月多云实时总消费";
+"billing.hero_ready_hint" = "点击右侧刷新拉取账单";
+"billing.hero_empty_hint" = "尚未接入云厂商";
+"billing.syncing" = "同步中";
+"billing.refresh_btn" = "刷新账单";
+"billing.hero_subtitle" = "支持原生账单查询与服务器同步";
+"billing.manage_keys" = "管理密钥";
+"billing.gcp_unconfigured" = "配置只读 Service Account JSON 即可一键同步全球 Compute Engine 实例；补充 BigQuery 账单表名后同步开启本月净账单明细。";
+"billing.gcp_connect" = "接入 GCP";
+"billing.gcp_net_payable" = "本月净应付";
+"billing.gcp_gross" = "原价消费";
+"billing.gcp_credits" = "额度/赠金抵扣";
+"billing.gcp_breakdown" = "本月服务与区域明细";
+"billing.gcp_original_price" = "原价 %@";
+"billing.gcp_updated" = "项目 %@ · 更新于 %@";
+"billing.gcp_tap_refresh" = "已配置 BigQuery 账单表，点击右上角刷新查询本月净账单。";
+"billing.gcp_vm_only_hint" = "已配置 Service Account（可同步 VM）。如需查实时账单，可在凭据页补充 BigQuery 账单表全名。";
+"billing.gcp_sync_btn" = "一键导入 / 同步 GCP Compute Engine 实例";
+"billing.do_unconfigured" = "配置只读 API Token（billing:read + droplet:read）即可查看实时月账单并一键同步 Droplet 到地球仪。";
+"billing.do_connect" = "接入 DigitalOcean";
+"billing.do_mtd_usage" = "本月实时消耗";
+"billing.do_credit_balance" = "账户预存余额";
+"billing.do_due_balance" = "账户待结余额";
+"billing.recent_history" = "最近账单流水（%d 条）";
+"billing.updated_at" = "更新于 %@";
+"billing.do_tap_refresh" = "已配置 Token，点击右上角刷新拉取 DigitalOcean 实时账单。";
+"billing.do_sync_btn" = "一键导入 / 同步 DigitalOcean Droplet 节点";
+"billing.vultr_unconfigured" = "配置 Vultr API Key 即可查看本月待出账消费、账户余额，并一键同步全部 Vultr 实例与套餐月费。";
+"billing.vultr_connect" = "接入 Vultr";
+"billing.vultr_pending" = "本月待出账";
+"billing.vultr_balance" = "账户余额";
+"billing.vultr_tap_refresh" = "已配置 API Key，点击右上角刷新拉取 Vultr 账单。";
+"billing.vultr_sync_btn" = "一键导入 / 同步 Vultr 服务器实例";
+"billing.aws_unconfigured" = "配置只读 IAM AccessKey 即可免费跨区域同步 EC2 / Lightsail 实例，并支持按需查询 Cost Explorer 本月账单。";
+"billing.aws_connect" = "接入 AWS";
+"billing.aws_period_label" = "Cost Explorer 本月消费（%@ ~ %@）";
+"billing.aws_breakdown" = "按 AWS 服务拆分";
+"billing.aws_querying" = "正在查询 Cost Explorer...";
+"billing.aws_manual_query" = "手动查询 AWS 本月账单（API 约 $0.01/次）";
+"billing.aws_sync_btn" = "一键同步 AWS EC2 / Lightsail（免费）";
+"billing.aliyun_unconfigured" = "配置 RAM 只读子账号 AccessKey 即可免费拉取本月账单与账户余额，并一键同步 ECS / 轻量应用服务器（自动带续费到期日）。";
+"billing.aliyun_connect" = "接入阿里云";
+"billing.aliyun_payable" = "本月应付";
+"billing.aliyun_available" = "账户可用余额";
+"billing.aliyun_discount" = "优惠抵扣";
+"billing.aliyun_breakdown" = "本月产品账单明细（%@）";
+"billing.aliyun_discount_prefix" = "优惠 %@";
+"billing.aliyun_tap_refresh" = "已配置阿里云 RAM 子账号，点击右上角刷新拉取本月账单与余额。";
+"billing.aliyun_sync_btn" = "一键同步阿里云 ECS / 轻量应用服务器";
+"billing.local_estimate_title" = "本地地球仪节点估算月费";
+"billing.local_estimate_empty" = "当前已登记节点均为免费额度或按量计费。";
+"billing.syncing_provider" = "正在拉取 %@ 实例...";
+"billing.view_guide" = "查看接入指南";
+"billing.sync_confirm_title" = "同步 %d 台 %@ 节点？";
+"billing.sync_confirm_action" = "立即同步到地球仪";
+"billing.sync_confirm_msg" = "将新增 %d 台、更新 %d 台已有节点（自动保留你自定义的探测端口、费用与续费日期）。\n\n节点：%@%@";
+"billing.sync_confirm_more" = " 等";
+
+/* Credentials Sheet */
+"creds.title" = "云厂商凭据管理";
+"creds.select_provider" = "选择云厂商";
+"creds.view_provider_guide" = "查看 %@ API 接入指南";
+"creds.keychain_footer" = "凭据均加密存入 iPhone 本地 Keychain，导出服务器 JSON 时绝不包含任何密钥。";
+"creds.gcp.header" = "GCP（Compute Engine 同步 + BigQuery 账单）";
+"creds.gcp.sa_label" = "Service Account JSON 密钥（必填）";
+"creds.gcp.paste_json" = "粘贴 JSON";
+"creds.gcp.sa_saved_placeholder" = "已保存私钥（留空可仅更新项目/表名，粘贴新 JSON 可替换）";
+"creds.gcp.sa_empty_placeholder" = "粘贴从 GCP IAM 下载的 Service Account .json 完整内容...";
+"creds.gcp.compute_projects_label" = "Compute Engine 同步项目 ID（可选，多个用逗号分隔）";
+"creds.gcp.compute_projects_placeholder" = "默认自动使用 JSON 中的 project_id";
+"creds.gcp.table_label" = "BigQuery 账单导出表全名（可选，查账单时必填）";
+"creds.gcp.query_project_label" = "BigQuery 查询项目 ID（可选，默认同 JSON project_id）";
+"creds.gcp.footer" = "同步 VM 只需给 Service Account 授予 Compute Viewer；拉取账单另需 BigQuery Job User + BigQuery Data Viewer。";
+"creds.save_creds" = "保存凭据";
+"creds.save_and_test" = "保存并测试账单";
+"creds.do.header" = "DigitalOcean（账单 + Droplet 同步）";
+"creds.do.saved_placeholder" = "已保存（输入新 Token 可覆盖）";
+"creds.do.empty_placeholder" = "输入只读 Token（dop_v1_...）";
+"creds.do.footer" = "最小只读权限：billing:read（账单）与 droplet:read（同步主机）。";
+"creds.vultr.header" = "Vultr（账单 + 实例同步）";
+"creds.vultr.saved_placeholder" = "已保存（输入新 Key 可覆盖）";
+"creds.vultr.empty_placeholder" = "输入 Vultr API Key";
+"creds.vultr.footer" = "注意：Vultr 控制台默认启用 IP 白名单（Account -> API -> Access Control），若手机移动网络直连需放行对应出口 IP。";
+"creds.aws.header" = "AWS（SigV4 签名 · EC2/Lightsail 同步 + Cost Explorer）";
+"creds.aws.ak_saved" = "已保存（输入新 Access Key ID 可替换）";
+"creds.aws.ak_empty" = "Access Key ID（AKIA...）";
+"creds.aws.sk_saved" = "已保存（输入新 Secret Key 可替换）";
+"creds.aws.sk_empty" = "Secret Access Key";
+"creds.regions_label" = "同步扫描区域（逗号分隔）";
+"creds.aws.footer" = "IAM 只读权限：ec2:DescribeInstances、lightsail:GetInstances（均免费）及 ce:GetCostAndUsage（约 $0.01/次，因此保存时不自动触发计费查询）。";
+"creds.aliyun.header" = "阿里云（ACS3 签名 · BSS 免费账单 + ECS/轻量同步）";
+"creds.aliyun.ak_saved" = "已保存（输入新 AccessKey ID 可替换）";
+"creds.aliyun.ak_empty" = "RAM AccessKey ID（LTAI...）";
+"creds.aliyun.sk_saved" = "已保存（输入新 Secret 可替换）";
+"creds.aliyun.sk_empty" = "RAM AccessKey Secret";
+"creds.aliyun.footer" = "请使用 RAM 只读子账号并授予 AliyunBSSReadOnlyAccess、AliyunECSReadOnlyAccess、AliyunSWASReadOnlyAccess，切勿使用主账号密钥。";
+"creds.toast.pasted_sa" = "已粘贴 Service Account JSON";
+"creds.toast.clipboard_empty" = "剪贴板为空";
+"creds.toast.pasted_do" = "已粘贴 DigitalOcean Token";
+"creds.toast.pasted_vultr" = "已粘贴 Vultr API Key";
+"creds.toast.cleared_provider" = "已清除 %@ 凭据";
+"creds.toast.gcp_saved_billing" = "GCP 凭据已保存且账单查询成功";
+"creds.toast.gcp_saved_vm" = "GCP Service Account 已保存，可直接同步 VM";
+"creds.toast.verified_billing" = "%@ 账单验证成功";
+"creds.toast.aws_saved" = "AWS 凭据与区域配置已保存至 Keychain";
+
+/* API Guide */
+"guide.title" = "内置厂商 API 接入指南";
+"guide.security_title" = "全内置厂商原生直连 · Keychain 硬件加密";
+"guide.security_body" = "GCP / DigitalOcean / Vultr / AWS / 阿里云均已在 App 内原生零依赖实现账单与主机一键同步。请始终创建最小「只读」凭据；密钥仅保存在 iPhone 本地 Keychain，导出服务器 JSON 时绝不包含任何密钥。";
+"guide.auth_label" = "认证机制";
+"guide.endpoints_label" = "核心官方接口";
+"guide.steps_label" = "控制台配置步骤";
+
+/* Toasts & ViewModel Messages */
+"toast.no_servers_probe" = "暂无服务器可测速";
+"toast.probe_all_done" = "测速完成：%d / %d 在线";
+"toast.server_online" = "%@ 在线（%d ms）";
+"toast.server_offline" = "%@ 连接超时或离线";
+"toast.added_node" = "已添加节点：%@";
+"toast.updated_node" = "已更新节点：%@";
+"toast.deleted_node" = "已删除节点：%@";
+"toast.no_samples" = "当前没有示例数据";
+"toast.cleared_samples" = "已清空 %d 台示例服务器";
+"toast.restored_samples" = "已载入 %d 台示例服务器";
+"toast.copied_json" = "已复制 %d 台服务器 JSON 配置";
+"toast.imported_replace" = "已覆盖导入 %d 台服务器";
+"toast.imported_append" = "已追加导入 %d 台服务器";
+"toast.synced_provider" = "%@ 同步完成：新增 %d 台，更新 %d 台";
+"toast.copied_ip" = "已复制 IP：%@";
+"toast.save_failed" = "本地保存失败：%@";
+"toast.relocated_one" = "已按 IP 定位：%@";
+"toast.no_servers_relocate" = "暂无服务器可定位";
+"toast.relocate_none_found" = "未能通过公网 IP 获取到新位置（请检查网络或 IP 是否为公网地址）";
+"toast.relocated_all" = "已按 IP 更新 %d / %d 台服务器坐标";
+"toast.pasted_clipboard" = "已从剪贴板粘贴内容";
+"toast.copied_ai_template" = "已复制 JSON 模板，可发给 AI 整理";
+
+/* Storage Errors */
+"storage.err.empty" = "请输入或粘贴有效的 JSON 文本。";
+"storage.err.invalid_json" = "JSON 格式解析失败：%@";
+"storage.err.invalid_node" = "第 %d 台服务器配置无效：%@";
+"storage.err.encoding" = "生成 JSON 文本失败。";
+"storage.err.empty_nodes" = "JSON 中没有包含任何服务器节点";
+"storage.err.name_empty" = "名称不能为空";
+"storage.err.ip_empty" = "公网 IP 不能为空";
+"storage.err.port_range" = "端口必须在 1-65535 之间";
+"storage.err.coords_range" = "经纬度超出合法范围";
+
+/* GeoIP Errors */
+"geo.err.empty_host" = "请先输入公网 IP 或域名。";
+"geo.err.private_ip" = "%@ 为内网或保留地址，无法查询公网地理位置，请手动输入坐标或从机房库选择。";
+"geo.err.dns_failed" = "无法解析域名「%@」对应的 IP 地址。";
+"geo.err.lookup_failed" = "IP 地理定位失败：%@";
+"geo.fallback_name" = "IP 定位位置";
+
+/* Keychain Errors */
+"keychain.err.encoding" = "凭据文本编码失败。";
+"keychain.err.osstatus" = "系统 Keychain 操作失败（状态码 %d）。";

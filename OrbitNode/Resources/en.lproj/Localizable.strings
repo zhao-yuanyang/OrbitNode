@@ -1,0 +1,383 @@
+/* Language */
+"language.system" = "Follow System";
+"language.section" = "Language";
+"language.picker" = "Display Language";
+"language.footer" = "Follows your iPhone system language by default, or switch between Chinese and English immediately here.";
+
+/* Common */
+"common.done" = "Done";
+"common.cancel" = "Cancel";
+"common.save" = "Save";
+"common.close" = "Close";
+"common.delete" = "Delete";
+"common.edit" = "Edit";
+"common.copy" = "Copy";
+"common.paste" = "Paste";
+"common.clear" = "Clear";
+"common.refresh" = "Refresh";
+"common.ok" = "OK";
+"common.all" = "All";
+"common.sample" = "Sample";
+"common.unconfigured" = "Not Set";
+"common.configured_keychain" = "Saved in Keychain";
+"common.count_nodes" = "%d nodes";
+
+/* Providers */
+"provider.aliyun" = "Alibaba Cloud";
+"provider.other" = "Other";
+
+/* Billing Cycle */
+"cycle.monthly" = "Monthly";
+"cycle.quarterly" = "Quarterly";
+"cycle.yearly" = "Yearly";
+"cycle.payg" = "Pay-as-you-go";
+"cycle.free" = "Free Tier";
+"cycle.unit.monthly" = "/mo";
+"cycle.unit.quarterly" = "/qtr";
+"cycle.unit.yearly" = "/yr";
+"cycle.unit.payg" = "/usage";
+
+/* Probe State */
+"probe.unknown" = "Untested";
+"probe.probing" = "Probing";
+"probe.probing_dots" = "Probing...";
+"probe.online" = "Online";
+"probe.offline_full" = "Timeout / Offline";
+"probe.offline_short" = "Offline";
+"probe.err.invalid_host" = "Invalid host";
+"probe.err.invalid_port" = "Invalid port";
+"probe.err.cancelled" = "Cancelled";
+"probe.err.timeout" = "Timed out";
+"probe.err.conn_cancelled" = "Connection cancelled";
+
+/* Renewal */
+"renewal.overdue" = "Overdue %dd";
+"renewal.today" = "Due today";
+"renewal.remaining" = "%dd left";
+
+/* Continents */
+"continent.asia" = "Asia";
+"continent.north_america" = "North America";
+"continent.europe" = "Europe";
+"continent.oceania" = "Oceania";
+"continent.south_america" = "South America";
+"continent.africa" = "Africa";
+
+/* Top Status Bar & Globe */
+"hud.online_summary" = "%d / %d Online";
+"hud.probing_all" = "Running global TCP probe...";
+"hud.expiring_soon" = "%d expiring soon";
+"hud.subtitle_global" = "OrbitNode · Global Nodes";
+"hud.filter_prefix" = "Filter: %@";
+"hud.a11y.probe_all" = "Probe all servers";
+"hud.a11y.billing" = "Cloud billing and sync";
+"hud.a11y.settings" = "Settings and import/export";
+"hud.a11y.add" = "Add server";
+"hud.a11y.reset_globe" = "Reset 3D globe view";
+
+/* Drawer */
+"drawer.title" = "Servers";
+"drawer.expand" = "Expand";
+"drawer.collapse" = "Collapse";
+"drawer.sample_banner" = "Includes %d sample nodes";
+"drawer.clear_sample" = "Clear Samples";
+"drawer.empty_all" = "No server nodes yet";
+"drawer.empty_filtered" = "No servers for this provider";
+"drawer.view_all" = "Show All Nodes";
+"drawer.add_first" = "Add Your First Server";
+
+/* Detail Sheet */
+"detail.not_found" = "Server No Longer Exists";
+"detail.probe_now" = "Probe Now";
+"detail.probing" = "Probing...";
+"detail.delete_a11y" = "Delete server";
+"detail.delete_confirm_title" = "Delete Server?";
+"detail.delete_confirm_msg" = "\"%@\" will be permanently removed from this device. This cannot be undone.";
+"detail.section.network" = "Network";
+"detail.public_ip" = "Public IP";
+"detail.probe_port" = "Probe Port";
+"detail.last_checked" = "Last Checked";
+"detail.never_checked" = "Never";
+"detail.relocating_ip" = "Locating from IP...";
+"detail.relocate_ip" = "Update Location from Public IP";
+"detail.section.hardware" = "Hardware";
+"detail.cpu" = "CPU";
+"detail.cpu_value" = "%d vCPU";
+"detail.memory" = "Memory";
+"detail.disk" = "Disk";
+"detail.traffic" = "Monthly Traffic";
+"detail.traffic_unlimited" = "Unlimited";
+"detail.section.billing" = "Billing & Renewal";
+"detail.cost" = "Cost";
+"detail.next_renewal" = "Next Renewal";
+"detail.no_renewal" = "None / Not Set";
+"detail.renewal_alert" = "Renewal Alert: %@ (due within 7 days)";
+"detail.renewal_countdown" = "Countdown";
+"detail.section.notes" = "Notes";
+"detail.notes_empty" = "No notes yet. Tap Edit above to record deployed services or purpose.";
+
+/* Editor Sheet */
+"editor.title_add" = "Add Server";
+"editor.title_edit" = "Edit Server";
+"editor.locating_btn" = "Locating...";
+"editor.section.basic" = "Basic Info";
+"editor.name_placeholder" = "Server Name (e.g. Tokyo Relay)";
+"editor.provider" = "Provider";
+"editor.section.network" = "Network & TCP Probe";
+"editor.ip_placeholder" = "Public IP or Hostname (e.g. 1.1.1.1)";
+"editor.port" = "Probe Port";
+"editor.quick_ports" = "Quick Ports";
+"editor.section.coords" = "3D Globe Coordinates";
+"editor.locate_by_ip" = "Auto-Locate from Public IP";
+"editor.locating_by_ip" = "Fetching location from IP...";
+"editor.region_placeholder" = "City / Region (auto-filled on lookup)";
+"editor.latitude" = "Latitude (-90 ~ 90)";
+"editor.longitude" = "Longitude (-180 ~ 180)";
+"editor.coord_placeholder" = "Auto or manual";
+"editor.pick_preset" = "Or Choose from Cloud Region Presets";
+"editor.coords_footer" = "Leave coordinates blank and tap Save to auto-locate from the public IP; override manually or pick a region preset anytime.";
+"editor.section.hardware" = "Hardware";
+"editor.cpu_cores" = "CPU Cores";
+"editor.memory_gb" = "Memory (GB)";
+"editor.quick_memory" = "Quick RAM";
+"editor.disk_gb" = "Disk (GB)";
+"editor.toggle_traffic" = "Set Monthly Traffic Limit";
+"editor.traffic_gb" = "Traffic Limit (GB)";
+"editor.section.billing" = "Billing & Renewal";
+"editor.billing_cycle" = "Billing Cycle";
+"editor.currency" = "Currency";
+"editor.price_format" = "Price (%@)";
+"editor.toggle_renewal" = "Track Renewal Date";
+"editor.renewal_date" = "Next Renewal Date";
+"editor.section.notes" = "Notes";
+"editor.alert_invalid_title" = "Incomplete Info";
+"editor.alert_invalid_fallback" = "Please check your input.";
+"editor.geo_fallback_error" = "Could not locate from IP. Enter coordinates manually or choose a region preset.";
+"editor.preset_applied" = "Preset applied: %@";
+"editor.geo_located" = "Located: %@";
+"editor.custom_location" = "Custom Location";
+
+/* Region Picker */
+"region_picker.title" = "Cloud Region Presets";
+"region_picker.prompt" = "Search region (e.g. Oregon / Tokyo / GCP / HK)";
+
+/* Form Validation Errors */
+"form.err.empty_name" = "Please enter a server name.";
+"form.err.empty_ip" = "Please enter a public IP or hostname.";
+"form.err.invalid_port" = "Probe port must be an integer between 1 and 65535.";
+"form.err.invalid_lat" = "Latitude must be between -90 and 90.";
+"form.err.invalid_lon" = "Longitude must be between -180 and 180.";
+"form.err.invalid_mem" = "Memory must be greater than 0 GB.";
+"form.err.invalid_disk" = "Disk size must be an integer greater than 0 GB.";
+"form.err.invalid_traffic" = "Traffic limit must be an integer greater than 0 GB.";
+"form.err.invalid_price" = "Price cannot be negative.";
+
+/* Settings Sheet */
+"settings.title" = "Data & Settings";
+"settings.section.cloud" = "Cloud Billing & API";
+"settings.cloud_dashboard" = "Cloud Billing & Node Sync";
+"settings.cloud_credentials" = "Cloud Credentials (Keychain)";
+"settings.cloud_guide" = "Cloud API Setup Guide";
+"settings.relocate_all" = "Calibrate All Nodes by Public IP";
+"settings.relocating_all" = "Locating all nodes by IP...";
+"settings.cloud_footer" = "Native billing and server sync for GCP, DigitalOcean, Vultr, AWS, and Alibaba Cloud. Secrets stay encrypted in Keychain and are never exported.";
+"settings.section.export" = "JSON Export & Backup";
+"settings.saved_nodes" = "Saved Nodes";
+"settings.copy_all_json" = "Copy All Servers as JSON";
+"settings.share_json" = "Share or Save JSON";
+"settings.share_subject" = "OrbitNode Server Backup";
+"settings.share_message" = "Exported OrbitNode server configuration JSON";
+"settings.preview_json" = "Preview Exported JSON";
+"settings.export_footer" = "All server data is stored locally on device. Export JSON for backups or migrating to another iPhone.";
+"settings.section.import" = "Batch JSON Import";
+"settings.import_mode" = "Import Mode";
+"settings.import_append" = "Append & Merge";
+"settings.import_replace" = "Replace All";
+"settings.paste_clipboard" = "Paste Clipboard";
+"settings.copy_ai_template" = "Copy AI Template";
+"settings.import_placeholder" = "Paste JSON array here (Markdown ```json blocks from AI are supported)...";
+"settings.validate_import" = "Validate & Import Config";
+"settings.import_footer" = "Flexible parser: optional fields like id, notes, monthlyTrafficGB may be omitted, and YYYY-MM-DD dates are supported.";
+"settings.section.sample" = "Sample Data";
+"settings.clear_sample" = "Clear Sample Data";
+"settings.cleared" = "Cleared";
+"settings.restore_sample" = "Reload 4 Sample Servers";
+"settings.section.about" = "About OrbitNode";
+"settings.version" = "Version";
+"settings.probe_method" = "Connectivity Probe";
+"settings.probe_method_value" = "NWConnection TCP Handshake (3s timeout)";
+"settings.storage_method" = "Storage";
+"settings.storage_method_value" = "Local JSON + Keychain (Zero Dependencies)";
+"settings.confirm_import_title" = "Import %d Servers?";
+"settings.confirm_import_replace" = "Replace All";
+"settings.confirm_import_append" = "Append";
+"settings.confirm_import_replace_tip" = "Existing servers will be replaced by the imported list.";
+"settings.confirm_import_append_tip" = "Imported servers will be appended to your current list.";
+"settings.confirm_import_body" = "%@\n\nIncludes: %@%@";
+"settings.confirm_import_more" = " and %d total";
+"settings.confirm_clear_sample_title" = "Clear Sample Data?";
+"settings.confirm_clear_sample_msg" = "Only removes built-in sample servers. Your manually added or imported servers remain untouched.";
+
+/* Billing Dashboard */
+"billing.title" = "Cloud Billing & Sync";
+"billing.api_guide_btn" = "API Guide";
+"billing.manage_keys_a11y" = "Manage cloud credentials";
+"billing.hero_title" = "Month-to-Date Multi-Cloud Spend";
+"billing.hero_ready_hint" = "Tap Refresh to fetch billing";
+"billing.hero_empty_hint" = "No Cloud Providers Connected";
+"billing.syncing" = "Syncing";
+"billing.refresh_btn" = "Refresh";
+"billing.hero_subtitle" = "Native billing queries & server sync";
+"billing.manage_keys" = "Manage Keys";
+"billing.gcp_unconfigured" = "Add a read-only Service Account JSON to sync Compute Engine VMs globally; add a BigQuery billing export table to unlock live net billing.";
+"billing.gcp_connect" = "Connect GCP";
+"billing.gcp_net_payable" = "Net Payable";
+"billing.gcp_gross" = "Gross Cost";
+"billing.gcp_credits" = "Credits / Free Tier";
+"billing.gcp_breakdown" = "Monthly Service & Region Breakdown";
+"billing.gcp_original_price" = "Gross %@";
+"billing.gcp_updated" = "Project %@ · Updated %@";
+"billing.gcp_tap_refresh" = "BigQuery table configured. Tap refresh above to query monthly billing.";
+"billing.gcp_vm_only_hint" = "Service Account ready for VM sync. Add a BigQuery billing export table in Credentials to enable billing.";
+"billing.gcp_sync_btn" = "Sync GCP Compute Engine VMs";
+"billing.do_unconfigured" = "Add a read-only API Token (billing:read + droplet:read) to view live monthly spend and sync Droplets to the globe.";
+"billing.do_connect" = "Connect DigitalOcean";
+"billing.do_mtd_usage" = "MTD Usage";
+"billing.do_credit_balance" = "Account Credit";
+"billing.do_due_balance" = "Account Balance";
+"billing.recent_history" = "Recent Billing History (%d)";
+"billing.updated_at" = "Updated %@";
+"billing.do_tap_refresh" = "Token configured. Tap refresh above to fetch DigitalOcean billing.";
+"billing.do_sync_btn" = "Sync DigitalOcean Droplets";
+"billing.vultr_unconfigured" = "Add a Vultr API Key to view pending charges, account balance, and sync instances with plan pricing.";
+"billing.vultr_connect" = "Connect Vultr";
+"billing.vultr_pending" = "Pending Charges";
+"billing.vultr_balance" = "Balance";
+"billing.vultr_tap_refresh" = "API Key configured. Tap refresh above to fetch Vultr billing.";
+"billing.vultr_sync_btn" = "Sync Vultr Instances";
+"billing.aws_unconfigured" = "Add a read-only IAM AccessKey to sync EC2 / Lightsail across regions for free, and query Cost Explorer on demand.";
+"billing.aws_connect" = "Connect AWS";
+"billing.aws_period_label" = "Cost Explorer (%@ ~ %@)";
+"billing.aws_breakdown" = "By AWS Service";
+"billing.aws_querying" = "Querying Cost Explorer...";
+"billing.aws_manual_query" = "Query AWS Monthly Cost (~$0.01/request)";
+"billing.aws_sync_btn" = "Sync AWS EC2 / Lightsail (Free)";
+"billing.aliyun_unconfigured" = "Add a read-only RAM AccessKey to fetch monthly bills, balance, and sync ECS / SWAS instances (including expiry dates).";
+"billing.aliyun_connect" = "Connect Alibaba Cloud";
+"billing.aliyun_payable" = "Monthly Payable";
+"billing.aliyun_available" = "Available Balance";
+"billing.aliyun_discount" = "Discounts";
+"billing.aliyun_breakdown" = "Monthly Product Breakdown (%@)";
+"billing.aliyun_discount_prefix" = "Saved %@";
+"billing.aliyun_tap_refresh" = "RAM credentials configured. Tap refresh above to fetch billing.";
+"billing.aliyun_sync_btn" = "Sync Alibaba Cloud ECS / SWAS";
+"billing.local_estimate_title" = "Local Globe Estimated Monthly Cost";
+"billing.local_estimate_empty" = "All registered nodes are Free Tier or Pay-as-you-go.";
+"billing.syncing_provider" = "Fetching %@ instances...";
+"billing.view_guide" = "View Setup Guide";
+"billing.sync_confirm_title" = "Sync %d %@ Nodes?";
+"billing.sync_confirm_action" = "Sync to Globe";
+"billing.sync_confirm_msg" = "Will add %d new and update %d existing nodes (preserving your custom probe port, price, and renewal dates).\n\nNodes: %@%@";
+"billing.sync_confirm_more" = " etc.";
+
+/* Credentials Sheet */
+"creds.title" = "Cloud Credentials";
+"creds.select_provider" = "Provider";
+"creds.view_provider_guide" = "View %@ API Setup Guide";
+"creds.keychain_footer" = "All secrets are encrypted in your iPhone Keychain and are never included in exported JSON backups.";
+"creds.gcp.header" = "GCP (Compute Engine Sync + BigQuery Billing)";
+"creds.gcp.sa_label" = "Service Account JSON Key (Required)";
+"creds.gcp.paste_json" = "Paste JSON";
+"creds.gcp.sa_saved_placeholder" = "Private key saved (leave blank to update IDs/table, or paste new JSON to replace)";
+"creds.gcp.sa_empty_placeholder" = "Paste full Service Account .json downloaded from GCP IAM...";
+"creds.gcp.compute_projects_label" = "Compute Engine Project IDs (optional, comma-separated)";
+"creds.gcp.compute_projects_placeholder" = "Defaults to project_id inside JSON";
+"creds.gcp.table_label" = "BigQuery Billing Export Table FQN (required for billing)";
+"creds.gcp.query_project_label" = "BigQuery Query Project ID (optional)";
+"creds.gcp.footer" = "VM sync needs Compute Viewer; billing additionally needs BigQuery Job User + BigQuery Data Viewer.";
+"creds.save_creds" = "Save Credentials";
+"creds.save_and_test" = "Save & Test Billing";
+"creds.do.header" = "DigitalOcean (Billing + Droplet Sync)";
+"creds.do.saved_placeholder" = "Saved (enter new token to replace)";
+"creds.do.empty_placeholder" = "Read-only Token (dop_v1_...)";
+"creds.do.footer" = "Least-privilege scopes: billing:read and droplet:read.";
+"creds.vultr.header" = "Vultr (Billing + Instance Sync)";
+"creds.vultr.saved_placeholder" = "Saved (enter new key to replace)";
+"creds.vultr.empty_placeholder" = "Enter Vultr API Key";
+"creds.vultr.footer" = "Note: Vultr enables IP Access Control by default (Account -> API). Allow your network IP if you see 403.";
+"creds.aws.header" = "AWS (SigV4 · EC2/Lightsail Sync + Cost Explorer)";
+"creds.aws.ak_saved" = "Saved (enter new Access Key ID to replace)";
+"creds.aws.ak_empty" = "Access Key ID (AKIA...)";
+"creds.aws.sk_saved" = "Saved (enter new Secret Key to replace)";
+"creds.aws.sk_empty" = "Secret Access Key";
+"creds.regions_label" = "Regions to Scan (comma-separated)";
+"creds.aws.footer" = "Read-only IAM actions: ec2:DescribeInstances, lightsail:GetInstances (free), and ce:GetCostAndUsage (~$0.01/call, triggered manually only).";
+"creds.aliyun.header" = "Alibaba Cloud (ACS3 · BSS Billing + ECS/SWAS Sync)";
+"creds.aliyun.ak_saved" = "Saved (enter new AccessKey ID to replace)";
+"creds.aliyun.ak_empty" = "RAM AccessKey ID (LTAI...)";
+"creds.aliyun.sk_saved" = "Saved (enter new Secret to replace)";
+"creds.aliyun.sk_empty" = "RAM AccessKey Secret";
+"creds.aliyun.footer" = "Use a dedicated read-only RAM user with AliyunBSSReadOnlyAccess, AliyunECSReadOnlyAccess, and AliyunSWASReadOnlyAccess.";
+"creds.toast.pasted_sa" = "Pasted Service Account JSON";
+"creds.toast.clipboard_empty" = "Clipboard is empty";
+"creds.toast.pasted_do" = "Pasted DigitalOcean Token";
+"creds.toast.pasted_vultr" = "Pasted Vultr API Key";
+"creds.toast.cleared_provider" = "Cleared %@ credentials";
+"creds.toast.gcp_saved_billing" = "GCP credentials saved & billing verified";
+"creds.toast.gcp_saved_vm" = "GCP Service Account saved for VM sync";
+"creds.toast.verified_billing" = "%@ billing verified";
+"creds.toast.aws_saved" = "AWS credentials & regions saved to Keychain";
+
+/* API Guide */
+"guide.title" = "Cloud API Setup Guide";
+"guide.security_title" = "Native Direct Connections · Keychain Encrypted";
+"guide.security_body" = "GCP, DigitalOcean, Vultr, AWS, and Alibaba Cloud are all built in natively with zero external dependencies. Always create least-privilege read-only credentials; secrets stay in your iPhone Keychain and are never exported.";
+"guide.auth_label" = "Authentication";
+"guide.endpoints_label" = "Official Endpoints";
+"guide.steps_label" = "Console Setup Steps";
+
+/* Toasts & ViewModel Messages */
+"toast.no_servers_probe" = "No servers to probe";
+"toast.probe_all_done" = "Probe complete: %d / %d online";
+"toast.server_online" = "%@ online (%d ms)";
+"toast.server_offline" = "%@ timed out or offline";
+"toast.added_node" = "Added node: %@";
+"toast.updated_node" = "Updated node: %@";
+"toast.deleted_node" = "Deleted node: %@";
+"toast.no_samples" = "No sample nodes present";
+"toast.cleared_samples" = "Cleared %d sample servers";
+"toast.restored_samples" = "Loaded %d sample servers";
+"toast.copied_json" = "Copied JSON for %d servers";
+"toast.imported_replace" = "Replaced with %d imported servers";
+"toast.imported_append" = "Appended %d imported servers";
+"toast.synced_provider" = "%@ synced: %d added, %d updated";
+"toast.copied_ip" = "Copied IP: %@";
+"toast.save_failed" = "Failed to save locally: %@";
+"toast.relocated_one" = "Located by IP: %@";
+"toast.no_servers_relocate" = "No servers to locate";
+"toast.relocate_none_found" = "No public IP locations resolved (check network or public IP addresses)";
+"toast.relocated_all" = "Updated %d / %d nodes by public IP";
+"toast.pasted_clipboard" = "Pasted from clipboard";
+"toast.copied_ai_template" = "Copied JSON template for AI";
+
+/* Storage Errors */
+"storage.err.empty" = "Please enter or paste valid JSON text.";
+"storage.err.invalid_json" = "Failed to parse JSON: %@";
+"storage.err.invalid_node" = "Server #%d is invalid: %@";
+"storage.err.encoding" = "Failed to encode JSON text.";
+"storage.err.empty_nodes" = "No server nodes found in JSON";
+"storage.err.name_empty" = "Name cannot be empty";
+"storage.err.ip_empty" = "Public IP cannot be empty";
+"storage.err.port_range" = "Port must be between 1 and 65535";
+"storage.err.coords_range" = "Coordinates are out of valid range";
+
+/* GeoIP Errors */
+"geo.err.empty_host" = "Please enter a public IP or hostname first.";
+"geo.err.private_ip" = "%@ is a private or reserved IP and cannot be geolocated. Enter coordinates manually or choose a preset.";
+"geo.err.dns_failed" = "Could not resolve DNS for \"%@\".";
+"geo.err.lookup_failed" = "IP geolocation failed: %@";
+"geo.fallback_name" = "IP Location";
+
+/* Keychain Errors */
+"keychain.err.encoding" = "Failed to encode credential text.";
+"keychain.err.osstatus" = "System Keychain operation failed (status %d).";

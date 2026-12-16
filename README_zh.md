@@ -1,0 +1,155 @@
+# OrbitNode — iOS 3D 虚拟服务器地球仪与云账单面板
+
+[English](README.md) | **简体中文**
+
+一款原生 SwiftUI + MapKit（iOS 17.0+）iPhone 应用，在可交互的 3D 卫星地球上直观展示你租用的全球 VPS / 云主机分布、实时 TCP 连通性与延迟、硬件配置、账单续费提醒，并原生支持 **GCP / DigitalOcean / Vultr / AWS / 阿里云** 账单查询与服务器一键同步。
+
+- **零第三方依赖**：仅使用 Apple 原生框架（`SwiftUI`、`MapKit`、`Network`、`CryptoKit`、`Security`、`Foundation`、`UIKit`），Xcode 开箱即编译。
+- **免费 Apple ID 自签名兼容**：不依赖 Push Notifications、CloudKit、App Groups 等任何付费 Capability。
+- **中英双语界面（`zh-Hans` & `en`）**：默认自动跟随 iPhone 系统语言，也支持在「设置」中一键即时切换「跟随系统 / 简体中文 / English」。
+- **纯本地隐私存储**：服务器列表保存在本地 JSON 文件；云厂商 API Token / 私钥加密存储在 iPhone **Keychain** 中，导出 JSON 备份绝不包含任何密钥。
+
+---
+
+## 核心功能
+
+- **3D 卫星地球主视图**：基于 `MapKit` 真实地形卫星地球（`.imagery(elevation: .realistic)`），支持自由旋转、缩放、双击聚焦及一键复位全球视角；状态圆点圆心精准锚定真实经纬度（绿色在线 / 红色超时离线 / 灰色未检测），选中缩放不漂移。
+- **按公网 IP 自动地理定位（RFC 8805 Geofeed 优先）**：支持输入公网 IP 或域名自动定位经纬度与城市/州省（优先采用支持云厂商官方 RFC 8805 Geofeed 的 `ipinfo.io` 与 `api.ipapi.is`，自动降级至 `ipwho.is` / `get.geojs.io`），支持单机更新、云同步自动定位及全局一键校准，同时保留 45+ 常见云机房坐标库与手动微调。
+- **顶部悬浮状态栏 & 底部可拉起列表抽屉**：实时统计「在线数 / 总节点数」、一键全局并发测速、直达云账单与同步看板、按云厂商（GCP / DigitalOcean / AWS / Vultr / 阿里云 / 其他）筛选，点击列表项平滑飞跃聚焦并弹出详情。
+- **云账单与服务器一键同步**：
+  - **GCP**：Compute Engine 全局聚合接口一键同步（支持多项目 ID，免费，无需先开 BigQuery）；BigQuery Billing Export 实时查询本月原价、免费额度/赠金抵扣、净应付及服务/区域明细。
+  - **DigitalOcean**：实时本月消耗、账户余额、账单流水 + 全量 Droplet 一键同步。
+  - **Vultr**：本月待出账、账户余额、流水 + 实例与套餐月费一键同步。
+  - **AWS**：原生 `CryptoKit` SigV4 签名，支持多区域免费同步 **EC2 + Lightsail**，以及独立手动按需查询 **Cost Explorer**（避免全局刷新触发约 `$0.01/次` 的 API 费用）。
+  - **阿里云**：原生 `CryptoKit` ACS3-HMAC-SHA256 签名，支持免费拉取 **BSSOpenApi** 月账单与余额，以及多地域同步 **ECS + 轻量应用服务器（SWAS）**（自动带出实例到期时间以触发 `≤ 7` 天续费提醒）。
+- **服务器详情面板（Bottom Sheet）**：半屏/全屏拖拽（`.medium` / `.large`），含概览与延迟、公网 IP 一键复制（含 Toast 与触觉反馈）、按 IP 更新地理位置、CPU/内存/磁盘/月流量、账单与续费（距到期 `≤ 7` 天高亮提醒）、多行备注，以及单机测速、编辑、删除。
+- **轻量级 TCP 探测**：使用 `Network.framework`（`NWConnection`）直连 `IP:Port` 发起 TCP 握手测速（3 秒超时），无需在服务器安装 Agent。
+- **JSON 导入导出 & 示例数据**：首次启动内置 4 台跨洲示例服务器（支持一键清空与重新载入）；设置页支持复制/分享 JSON、复制 AI 模板及兼容 Markdown 代码块的宽容 JSON 批量导入。
+
+---
+
+## 版本管理与代号体系
+
+OrbitNode 采用 **语义化版本号（SemVer `MAJOR.MINOR.PATCH`）** + **轨道与航天高度系代号（Orbital Altitude Codenames）**，以「从入轨升空迈向深空」隐喻每个版本的演进：
+
+| 版本号 | 代号 | 含义 | 状态 |
+| :--- | :--- | :--- | :--- |
+| **`v1.0.x`** | **`Kármán`**（卡门线） | 海拔 100 km 大气层与太空分界线，初代正式入轨 | **当前版本 (`v1.0.0`)** |
+| **`v1.1.x`** | **`Perigee`**（近地点） | 轨道最贴近地球的精细打磨与效率提升 | 规划中 |
+| **`v1.2.x`** | **`Apogee`**（远地点） | 轨道远端视野拓展与监控/分析增强 | 规划中 |
+| **`v1.3.x`** | **`Helios`**（太阳同步轨道） | 全天候光照同步与自动化能力演进 | 规划中 |
+| **`v2.0.x`** | **`Lagrange`**（拉格朗日点） | 跨代架构与多维空间体验升级 | 远景规划 |
+
+- **Git Tag 规范**：统一使用纯语义化标签（如 `v1.0.0`），代号写入 Annotated Tag 注释、Release 标题（`OrbitNode v1.0.0 "Kármán"`）及 [CHANGELOG.md](CHANGELOG.md)。
+- **Xcode 版本同步**：`MARKETING_VERSION` 对应 `MAJOR.MINOR.PATCH`，每次构建递增 `CURRENT_PROJECT_VERSION`。
+
+---
+
+## 项目目录结构
+
+```text
+OrbitNode/
+├── README.md                       # 英文文档（主 README）
+├── README_zh.md                    # 简体中文文档
+├── CHANGELOG.md                    # 版本变更记录（Keep a Changelog）
+├── AGENT.md                        # 面向 AI 编码代理的架构规范、约束与避坑指南
+├── OrbitNode.xcodeproj             # Xcode 工程文件（开箱即编译）
+├── OrbitNode/
+│   ├── OrbitNodeApp.swift          # 应用入口（默认深色模式 + 双语环境注入）
+│   ├── Models/                     # 数据模型、账单模型与全球机房坐标库
+│   ├── Services/                   # TCP 探测、IP 定位、本地化、Keychain 与 5 家云 API 客户端
+│   ├── ViewModels/                 # MVVM 状态管理
+│   ├── Views/                      # 3D 地球、抽屉、详情、表单、设置、账单与指南界面
+│   └── Resources/
+│       ├── Assets.xcassets         # OrbitNode-Minimal 1024×1024 AppIcon 与主题色
+│       ├── zh-Hans.lproj/Localizable.strings
+│       └── en.lproj/Localizable.strings
+└── OrbitNodeTests/                 # 20 项单元测试（双语键校验、RSA JWT、SigV4、ACS3 与 GeoIP）
+```
+
+---
+
+## 在 Xcode 中自签名安装到 iPhone 真机
+
+### 环境要求
+- macOS + **Xcode 15.0+**
+- iPhone（系统版本 **iOS 17.0+**）及支持数据传输的数据线
+- 个人 Apple ID（**免费 Apple ID 即可**，无需付费开发者计划）
+
+### 安装步骤
+1. **打开工程**：双击根目录下的 `OrbitNode.xcodeproj`。
+2. **登录 Apple ID**：在 `Xcode -> Settings... -> Accounts` 添加你的 Apple ID。
+3. **修改 Bundle Identifier（必须）**：
+   - 点击左侧蓝标项目 `OrbitNode` → `TARGETS -> OrbitNode` → **`Signing & Capabilities`**。
+   - 勾选 **`Automatically manage signing`**。
+   - 将 `Bundle Identifier` 修改为全球唯一标识，例如 `com.<你的名字>.OrbitNode`。
+4. **选择 Team**：在 **`Team`** 下拉框选择你的个人团队（`Personal Team`）。
+5. **连接 iPhone 并开启开发者模式**：
+   - 用支持数据传输的数据线连接 Mac，在 iPhone 上点「信任此电脑」。
+   - 在 Xcode 顶部菜单打开 `Window -> Devices and Simulators` 确认识别到 iPhone（iOS 默认隐藏「开发者模式」，必须由 Xcode 触发连接后才会出现）。
+   - 彻底关闭后台「设置」App 后重新打开 **`设置 -> 隐私与安全性 -> 开发者模式 -> 开启`** 并按提示重启。
+6. **编译安装与信任证书**：
+   - 在 Xcode 顶部设备栏选中你的 iPhone，按 **`⌘ + R`** 安装。
+   - 首次打开若提示未受信任的开发者，在 iPhone **`设置 -> 通用 -> VPN 与设备管理`** 中点击你的 Apple ID 并选择 **`信任`**。
+
+> 免费 Apple ID 自签名有效期为 **7 天**，到期后重新连接 Mac 在 Xcode 中按 `⌘ + R` 覆盖安装即可续期，**本地服务器数据与 Keychain 凭据不会丢失**。
+
+---
+
+## 内置云厂商 API 接入指南
+
+> App 内置了中英文可视化指南（入口：**顶栏账单图标 -> API 指南** 或 **设置 -> 内置云厂商 API 接入指南**）。请始终坚持**最小只读权限**原则；密钥仅存于本机 Keychain。
+
+### 1. GCP（Compute Engine 一键同步 + BigQuery 实时净账单）
+- **认证方式**：Service Account JSON（App 本地 `Security.framework` 签发 RS256 JWT -> Google OAuth2）
+- **控制台步骤**：
+  1. 在 **`IAM & Admin -> Service Accounts`** 创建只读服务账号，并生成下载 **JSON 密钥**。
+  2. **一键同步 VM（免费，无需开通 BigQuery）**：在 IAM 授予 **`Compute Viewer`（`roles/compute.viewer`）**，确认目标项目已启用 Compute Engine API。支持在凭据页用逗号分隔填写多个 Project ID 一次性拉全全球可用区实例。
+  3. **实时净账单（可选，每月 1 TB 免费查询额度）**：
+     - 先在 **BigQuery Studio** 中点击项目右侧 `⋮ -> Create dataset` 创建数据集（如 `billing_export`）。
+     - 在 **`Billing -> Billing export -> BigQuery export`** 开启 **Standard usage cost** 导出到该数据集，等待几小时首次同步生成账单表。
+     - 在 BigQuery 左侧展开数据集点开 `gcp_billing_export_v1_...` → **`DETAILS`** → 复制第一行 **`Table ID`**（格式：`project.dataset.gcp_billing_export_v1_XXXXXX_XXXXXX_XXXXXX`，若包含冒号 `:` 请改为英文点号 `.`）。
+     - 在 IAM 授予项目级 **`BigQuery Job User`**，并在该数据集的 `Share -> Manage permissions` 授予 **`BigQuery Data Viewer`**。
+
+### 2. DigitalOcean（实时账单 + Droplet 一键同步）
+- **认证方式**：Personal Access Token（`Bearer Token`，免费调用）
+- **控制台步骤**：进入 **`API -> Tokens -> Generate New Token`**，选择 **Custom Scopes**，仅勾选 **`billing:read`** 与 **`droplet:read`**，复制 `dop_v1_...` Token 粘贴到 OrbitNode 凭据页保存即可。
+
+### 3. Vultr（待出账账单 + 实例与套餐月费同步）
+- **认证方式**：Account API Key（`Bearer Token`，免费调用）
+- **控制台步骤**：进入 **`Account -> API`** 开启 API 并复制 Key，在同页 **Access Control** 放行当前网络 IP，粘贴到 OrbitNode 凭据页即可查看账单与同步全部实例及套餐月费。
+
+### 4. AWS（SigV4 签名 · EC2/Lightsail 同步 + Cost Explorer 账单）
+- **认证方式**：IAM AccessKey + 原生 `CryptoKit` **AWS Signature Version 4**
+- **控制台步骤**：在 IAM 创建独立只读用户，允许 `ec2:DescribeInstances`、`lightsail:GetInstances`（均免费）及 `ce:GetCostAndUsage`。在 OrbitNode 填入 AccessKey 与区域列表（如 `us-east-1,us-west-2,ap-northeast-1`）。Cost Explorer（约 `$0.01/次`）仅在手动点击 AWS 查询按钮时触发。
+
+### 5. 阿里云（ACS3 签名 · BSS 免费账单 + ECS/轻量应用服务器同步）
+- **认证方式**：RAM 子账号 AccessKey + 原生 `CryptoKit` **ACS3-HMAC-SHA256**（全部接口免费调用）
+- **控制台步骤**：在 **RAM 访问控制 -> 用户** 创建只读子账号，授予 **`AliyunBSSReadOnlyAccess`**、**`AliyunECSReadOnlyAccess`**、**`AliyunSWASReadOnlyAccess`**，填入密钥及地域代码（如 `cn-hongkong,ap-southeast-1,cn-hangzhou`），同步实例时自动带出到期时间以触发 `≤ 7` 天续费提醒。
+
+---
+
+## JSON 导入格式示例
+
+```json
+[
+  {
+    "name": "DO Singapore Edge",
+    "provider": "DigitalOcean",
+    "regionName": "Singapore",
+    "latitude": 1.3521,
+    "longitude": 103.8198,
+    "ipAddress": "128.199.10.20",
+    "port": 22,
+    "cpuCores": 2,
+    "memoryGB": 2,
+    "diskGB": 50,
+    "monthlyTrafficGB": 3000,
+    "price": 18,
+    "currency": "USD",
+    "billingCycle": "monthly",
+    "renewalDate": "2027-01-15",
+    "notes": "API 网关与 Docker 服务"
+  }
+]
+```
