@@ -5,6 +5,30 @@ Versioning follows [Semantic Versioning](https://semver.org/) paired with the **
 
 ---
 
+## [1.1.0] "Perigee" — 2026-12-17
+
+### Added
+- **X (Twitter)-Style Launch Animation**: Added a crisp vector `OrbitMark` cold-launch reveal (`LaunchSplashView`) with brief anticipation contraction followed by an accelerating zoom-through reveal into the live 3D satellite globe (with automatic crossfade fallback when Reduce Motion is enabled).
+- **My Location on the 3D Globe (iPhone GPS & Local Public IP)**:
+  - Display your current geographic location on the 3D globe via either **iPhone Location (CoreLocation When-In-Use + reverse geocoding)** or **Local Public IP** (zero-key HTTPS, no location permission required).
+  - Added a dedicated location beacon pin (`UserLocationAnnotationView`), quick globe location button & source chooser, interactive `UserLocationSheet` (showing coordinates, public IP/ISP or GPS accuracy, and great-circle distance to your nearest server node), and a **My Location** section in Settings.
+- **First-Class Microsoft Azure Integration (Global & China 21Vianet)**:
+  - Added **Microsoft Azure** as a first-class built-in cloud provider supporting both **Azure Global** (`login.microsoftonline.com` / `management.azure.com`) and **Azure China operated by 21Vianet** (`login.chinacloudapi.cn` / `management.chinacloudapi.cn`), with independent Keychain credential slots so both environments can be connected simultaneously.
+  - Native OAuth2 Client Credentials flow, free **Azure Cost Management** month-to-date billing breakdown by service (multi-subscription & automatic `Cost` / `PreTaxCost` fallback), free **ARM Virtual Machine + NIC + Public IP** sync, 50+ global & China region coordinates, smart-merge deduplication, and bilingual setup guide.
+
+### Changed
+- Redesigned the globe, server sheets, settings and cloud tools with a shared dark palette and mint controls inspired by the app icon.
+- Added three drawer heights. The preview shows server endpoints, probe results and prices. Expand to filter by provider or drag down for a larger map.
+- Moved JSON backup and import into a dedicated page under Settings. Kept sample management and IP calibration in Settings.
+- Separated cloud bills from local monthly estimates. Open a provider’s credentials or setup guide directly from its billing entry.
+
+### Fixed
+- Adjusted the visible map area for the drawer and server details, and moved the globe control away from lower map labels.
+- Kept the native language picker in place during language changes so its selection animation and Liquid Glass interaction can finish while localized labels update.
+- IP lookups now bypass the local HTTP cache. Location labels show Singapore once in both languages and keep distinct city and state names such as York and New York.
+
+---
+
 ## [1.0.1] "Kármán" — 2026-12-17
 
 ### Improved

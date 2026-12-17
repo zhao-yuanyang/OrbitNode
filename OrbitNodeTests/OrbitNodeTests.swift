@@ -1,4 +1,5 @@
 import MapKit
+import os
 import Security
 import SwiftUI
 import XCTest
@@ -719,6 +720,47 @@ final class OrbitNodeTests: XCTestCase {
         XCTAssertTrue(ecsNodes[0].notes.contains("Aliyun ECS #i-j6c123456"))
     }
 
+    @MainActor
+    func testDrawerDetentsAndDragThresholds() {
+        let regular = DrawerLayout(height: 810, bottom: 34, largeText: false, serverCount: 4)
+        let small = DrawerLayout(height: 647, bottom: 12, largeText: false, serverCount: 4)
+        let enlarged = DrawerLayout(height: 810, bottom: 34, largeText: true, serverCount: 4)
+        let single = DrawerLayout(height: 810, bottom: 34, largeText: false, serverCount: 1)
+
+        XCTAssertEqual(regular.preview - regular.compact, 2 * regular.row)
+        for layout in [small, enlarged, single] {
+            XCTAssertEqual(layout.preview - layout.compact, layout.row)
+            XCTAssertLessThan(layout.preview, layout.expanded)
+            XCTAssertLessThan(layout.expanded, layout.height)
+        }
+        XCTAssertEqual(regular.target(from: .compact, travel: -120), .preview)
+        XCTAssertEqual(regular.target(from: .preview, travel: -120), .expanded)
+        XCTAssertEqual(regular.target(from: .expanded, travel: -120), .expanded)
+        XCTAssertEqual(regular.target(from: .expanded, travel: 120), .preview)
+        XCTAssertEqual(regular.target(from: .preview, travel: 12), .preview)
+        XCTAssertEqual(regular.target(from: .preview, travel: 120), .compact)
+        XCTAssertEqual(regular.target(from: .compact, travel: 120), .compact)
+    }
+
+    @MainActor
+    func testFocusingFilteredServerCollapsesDrawerWithoutLosingFilter() throws {
+        let (storage, directory, defaults, suiteName) = makeTempStorage()
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let model = OrbitViewModel(storageService: storage, userDefaults: defaults)
+        XCTAssertEqual(model.drawerPosition, .preview)
+        model.drawerPosition = .expanded
+        model.selectedProviderFilter = .gcp
+        let server = try XCTUnwrap(model.filteredServers.first)
+        model.focusOnServer(server)
+        XCTAssertEqual(model.drawerPosition, .compact)
+        XCTAssertEqual(model.selectedServerID, server.id)
+        XCTAssertEqual(model.selectedProviderFilter, .gcp)
+        XCTAssertEqual(model.totalCount, 4)
+    }
+
     func testServerAnnotationDotAnchorAlignsExactDotCenter() {
         let expectedY = (ServerAnnotationView.dotFrameSize / 2.0) / ServerAnnotationView.totalHeight
         XCTAssertEqual(ServerAnnotationView.dotAnchor.x, 0.5, accuracy: 0.0001)
@@ -728,6 +770,10 @@ final class OrbitNodeTests: XCTestCase {
     // MARK: - IP 地理定位测试
 
     func testIPGeoLocationPrivateDetectionAndResponseParsing() throws {
+        let originalLang = L10n.currentLanguage
+        defer { L10n.currentLanguage = originalLang }
+        L10n.currentLanguage = .english
+
         XCTAssertTrue(IPGeoLocationService.isPrivateOrReservedIP("10.0.0.1"))
         XCTAssertTrue(IPGeoLocationService.isPrivateOrReservedIP("192.168.1.5"))
         XCTAssertTrue(IPGeoLocationService.isPrivateOrReservedIP("172.16.20.1"))
@@ -809,6 +855,120 @@ final class OrbitNodeTests: XCTestCase {
         { "ip": "1.2.3.4", "success": true, "latitude": 0.0, "longitude": 0.0 }
         """.data(using: .utf8)!
         XCTAssertThrowsError(try IPGeoLocationService.parseIPWhoisResponse(bogusJSON, fallbackIP: "1.2.3.4"))
+    }
+
+    func testGeoIPRegionNamesDeduplicateOnlyMatchingPlaces() throws {
+        let originalLang = L10n.currentLanguage
+        defer { L10n.currentLanguage = originalLang }
+        let singapore = try IPGeoLocationService.parseIPInfoResponse(
+            Data(#"{"city":"Singapore","region":"Central Singapore","country":"SG","loc":"1.29,103.85"}"#.utf8),
+            fallbackIP: "128.199.10.20"
+        )
+        let york = try IPGeoLocationService.parseIPInfoResponse(
+            Data(#"{"city":"York","region":"New York","country":"US","loc":"42.87,-77.89"}"#.utf8),
+            fallbackIP: "1.1.1.1"
+        )
+        L10n.currentLanguage = .zhHans
+        XCTAssertEqual(singapore.displayRegionName, "新加坡")
+        XCTAssertEqual(york.displayRegionName, "York, New York, 美国")
+        L10n.currentLanguage = .english
+        XCTAssertEqual(singapore.displayRegionName, "Singapore")
+        XCTAssertEqual(york.displayRegionName, "York, New York, United States")
+    }
+
+    @MainActor
+    func testGeoIPSourceOrderAndServerUpdates() async throws {
+        // 只在当前测试会话中拦截请求，不访问定位服务或依赖实时数据。
+        final class GeoProtocol: URLProtocol, @unchecked Sendable {
+            struct Reply {
+                let url: String
+                let status: Int
+                let body: String
+            }
+
+            static let replies = OSAllocatedUnfairLock(initialState: [Reply]())
+            override class func canInit(with request: URLRequest) -> Bool { true }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+            override func stopLoading() {}
+
+            override func startLoading() {
+                let reply = Self.replies.withLock { $0.isEmpty ? nil : $0.removeFirst() }
+                guard let url = request.url, let reply else {
+                    XCTFail("Unexpected GeoIP request: \(request)")
+                    client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+                    return
+                }
+                XCTAssertEqual(url.absoluteString, reply.url)
+                XCTAssertEqual(request.cachePolicy, .reloadIgnoringLocalCacheData)
+                let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: nil)!
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
+                client?.urlProtocolDidFinishLoading(self)
+            }
+        }
+
+        let originalLang = L10n.currentLanguage
+        let (storage, directory, defaults, suite) = makeTempStorage()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [GeoProtocol.self]
+        let session = URLSession(configuration: config)
+        defer {
+            session.invalidateAndCancel()
+            GeoProtocol.replies.withLock { $0.removeAll() }
+            L10n.currentLanguage = originalLang
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        L10n.currentLanguage = .zhHans
+        let ip = "34.82.10.20"
+        let endpoints = [
+            "https://ipinfo.io/\(ip)/json", "https://api.ipapi.is/?q=\(ip)",
+            "https://ipwho.is/\(ip)", "https://get.geojs.io/v1/ip/geo/\(ip).json"
+        ]
+        let node = ServerNode(name: "Oregon", provider: .gcp, regionName: "San Jose",
+                              latitude: 37.33, longitude: -121.89, ipAddress: ip, port: 443)
+        let local = ServerNode(name: "LAN", provider: .other, regionName: "Manual",
+                               latitude: 30, longitude: 120, ipAddress: "192.168.1.10")
+        try storage.saveServers([node, local])
+        let locator = IPGeoLocationService(session: session)
+        let model = OrbitViewModel(storageService: storage, geoLocator: locator, userDefaults: defaults)
+        let limited = GeoProtocol.Reply(url: endpoints[0], status: 429, body: "{}")
+        let invalid = GeoProtocol.Reply(url: endpoints[1], status: 200,
+                                        body: #"{"location":{"latitude":0,"longitude":0}}"#)
+        GeoProtocol.replies.withLock {
+            $0 = [.init(url: endpoints[0], status: 200, body: #"{"city":"The Dalles","region":"Oregon","country":"US","loc":"45.5946,-121.1787"}"#)]
+        }
+        await model.relocateServerByIP(node)
+        XCTAssertEqual(model.servers[0].regionName, "The Dalles, Oregon, 美国")
+        XCTAssertEqual(model.servers[0].latitude, 45.5946)
+        XCTAssertEqual(model.servers[0].longitude, -121.1787)
+        XCTAssertEqual(model.servers[0].port, 443)
+        XCTAssertTrue(GeoProtocol.replies.withLock { $0.isEmpty })
+
+        GeoProtocol.replies.withLock {
+            $0 = [limited, .init(url: endpoints[1], status: 200, body: #"{"location":{"city":"The Dalles","state":"Oregon","country":"United States","latitude":45.59,"longitude":-121.18}}"#)]
+        }
+        await model.relocateAllServersByIP()
+        let saved = storage.loadInitialServers()
+        XCTAssertEqual(saved[0].latitude, 45.59)
+        XCTAssertEqual(saved[0].regionName, "The Dalles, Oregon, 美国")
+        XCTAssertEqual(saved[1], local)
+        XCTAssertTrue(GeoProtocol.replies.withLock { $0.isEmpty })
+
+        GeoProtocol.replies.withLock {
+            $0 = [limited, invalid, .init(url: endpoints[2], status: 200, body: #"{"success":false}"#),
+                  .init(url: endpoints[3], status: 200, body: #"{"latitude":"45.6","longitude":"-121.2","city":"The Dalles"}"#)]
+        }
+        let fallback = try await locator.locate(hostOrIP: ip)
+        XCTAssertEqual(fallback.city, "The Dalles")
+        XCTAssertEqual(fallback.longitude, -121.2)
+        XCTAssertTrue(GeoProtocol.replies.withLock { $0.isEmpty })
+
+        GeoProtocol.replies.withLock { $0 = endpoints.map { .init(url: $0, status: 503, body: "{}") } }
+        await model.relocateAllServersByIP()
+        XCTAssertEqual(model.servers, saved)
+        XCTAssertEqual(storage.loadInitialServers(), saved)
+        XCTAssertTrue(GeoProtocol.replies.withLock { $0.isEmpty })
     }
 
     @MainActor
@@ -970,12 +1130,571 @@ final class OrbitNodeTests: XCTestCase {
     func testDefaultCloudProviderOrder() {
         XCTAssertEqual(
             CloudProvider.integratedProviders,
-            [.aws, .gcp, .aliyun, .digitalOcean, .vultr]
+            [.aws, .gcp, .azure, .aliyun, .digitalOcean, .vultr]
         )
         XCTAssertEqual(
             CloudProvider.allCases,
-            [.aws, .gcp, .aliyun, .digitalOcean, .vultr, .other]
+            [.aws, .gcp, .azure, .aliyun, .digitalOcean, .vultr, .other]
         )
+    }
+
+    // MARK: - v1.1.0 "Perigee" Tests (Launch Splash, User Location, Microsoft Azure Global & China)
+
+    func testLaunchSplashPhasesAndReduceMotion() {
+        XCTAssertEqual(LaunchSplashPhase.holding.logoScale(reduceMotion: false), 1.0, accuracy: 0.001)
+        XCTAssertEqual(LaunchSplashPhase.anticipating.logoScale(reduceMotion: false), 0.80, accuracy: 0.001)
+        XCTAssertEqual(LaunchSplashPhase.expanding.logoScale(reduceMotion: false), LaunchSplashPhase.expandedScale, accuracy: 0.001)
+        XCTAssertEqual(LaunchSplashPhase.holding.backdropOpacity, 1.0, accuracy: 0.001)
+        XCTAssertEqual(LaunchSplashPhase.anticipating.backdropOpacity, 1.0, accuracy: 0.001)
+        XCTAssertEqual(LaunchSplashPhase.expanding.backdropOpacity, 0.0, accuracy: 0.001)
+        XCTAssertEqual(LaunchSplashPhase.expanding.logoOpacity, 0.0, accuracy: 0.001)
+
+        // 减弱动态效果：保持 1.0 缩放不穿屏，仅淡出遮罩
+        for phase in [LaunchSplashPhase.holding, .anticipating, .expanding, .finished] {
+            XCTAssertEqual(phase.logoScale(reduceMotion: true), 1.0, accuracy: 0.001)
+        }
+    }
+
+    func testUserLocationAnnotationAnchorAndHaversineDistance() {
+        let originalLang = L10n.currentLanguage
+        defer { L10n.currentLanguage = originalLang }
+
+        let expectedY = (UserLocationAnnotationView.dotFrameSize / 2.0) / UserLocationAnnotationView.totalHeight
+        XCTAssertEqual(UserLocationAnnotationView.dotAnchor.x, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(UserLocationAnnotationView.dotAnchor.y, expectedY, accuracy: 0.0001)
+
+        let shanghai = UserLocationSnapshot(
+            latitude: 31.2304,
+            longitude: 121.4737,
+            regionName: "Shanghai, 中国",
+            source: .deviceGPS,
+            ipAddress: nil,
+            isp: nil,
+            accuracyMeters: 50,
+            updatedAt: Date()
+        )
+        let tokyo = ServerNode(name: "Tokyo", provider: .vultr, regionName: "Tokyo", latitude: 35.6762, longitude: 139.6503, ipAddress: "45.76.1.1")
+        let oregon = ServerNode(name: "Oregon", provider: .gcp, regionName: "Oregon", latitude: 45.5946, longitude: -121.1787, ipAddress: "34.82.1.1")
+
+        let kmToTokyo = shanghai.distanceKilometers(toLatitude: tokyo.latitude, longitude: tokyo.longitude)
+        XCTAssertGreaterThan(kmToTokyo, 1700)
+        XCTAssertLessThan(kmToTokyo, 1820)
+
+        let nearest = shanghai.nearestServer(in: [oregon, tokyo])
+        XCTAssertEqual(nearest?.server.id, tokyo.id)
+
+        L10n.currentLanguage = .zhHans
+        XCTAssertEqual(
+            UserLocationSnapshot.formatPlacemarkRegion(city: "Singapore", administrativeArea: "Central Singapore", country: "Singapore", isoCountryCode: "SG"),
+            "新加坡"
+        )
+        L10n.currentLanguage = .english
+        XCTAssertEqual(
+            UserLocationSnapshot.formatPlacemarkRegion(city: "Singapore", administrativeArea: "Central Singapore", country: "Singapore", isoCountryCode: "SG"),
+            "Singapore"
+        )
+    }
+
+    @MainActor
+    func testUserLocationModesGPSAndLocalIPAndPersistence() async throws {
+        final class SelfIPProtocol: URLProtocol {
+            struct Reply { let url: String; let status: Int; let body: String }
+            static let replies = OSAllocatedUnfairLock(initialState: [Reply]())
+
+            override class func canInit(with request: URLRequest) -> Bool { true }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+            override func stopLoading() {}
+
+            override func startLoading() {
+                let reply = Self.replies.withLock { $0.isEmpty ? nil : $0.removeFirst() }
+                guard let url = request.url, let reply else {
+                    XCTFail("Unexpected self-IP GeoIP request: \(request)")
+                    client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+                    return
+                }
+                XCTAssertEqual(url.absoluteString, reply.url)
+                XCTAssertEqual(request.cachePolicy, .reloadIgnoringLocalCacheData)
+                let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: nil)!
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
+                client?.urlProtocolDidFinishLoading(self)
+            }
+        }
+
+        final class MockGPSProvider: DeviceLocationProviding, @unchecked Sendable {
+            private let lock = OSAllocatedUnfairLock<Result<UserLocationSnapshot, Error>>(
+                initialState: .failure(UserLocationError.permissionDenied)
+            )
+            func setResult(_ result: Result<UserLocationSnapshot, Error>) {
+                lock.withLock { $0 = result }
+            }
+            func requestCurrentLocation() async throws -> UserLocationSnapshot {
+                try lock.withLock { $0 }.get()
+            }
+        }
+
+        let originalLang = L10n.currentLanguage
+        let (storage, tempDir, defaults, suiteName) = makeTempStorage()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [SelfIPProtocol.self]
+        let session = URLSession(configuration: config)
+        defer {
+            session.invalidateAndCancel()
+            SelfIPProtocol.replies.withLock { $0.removeAll() }
+            L10n.currentLanguage = originalLang
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: tempDir)
+        }
+        L10n.currentLanguage = .zhHans
+
+        let locator = IPGeoLocationService(session: session)
+        let mockGPS = MockGPSProvider()
+        let vm = OrbitViewModel(
+            storageService: storage,
+            geoLocator: locator,
+            deviceLocationProvider: mockGPS,
+            userDefaults: defaults
+        )
+        XCTAssertEqual(vm.userLocationMode, .off)
+        XCTAssertNil(vm.userLocation)
+
+        // 1. 本机公网 IP 定位：ipinfo 429 自动降级至 api.ipapi.is
+        SelfIPProtocol.replies.withLock {
+            $0 = [
+                .init(url: "https://ipinfo.io/json", status: 429, body: "{}"),
+                .init(
+                    url: "https://api.ipapi.is/",
+                    status: 200,
+                    body: #"{"ip":"203.0.113.88","company":{"name":"China Telecom"},"location":{"city":"Shanghai","state":"Shanghai","country":"China","latitude":31.2304,"longitude":121.4737}}"#
+                )
+            ]
+        }
+        vm.setUserLocationMode(.localIP, autoRefresh: false)
+        await vm.refreshUserLocation(focusOnGlobe: false, showSuccessToast: false)
+        XCTAssertEqual(vm.userLocationMode, .localIP)
+        XCTAssertEqual(vm.userLocation?.source, .localIP)
+        XCTAssertEqual(vm.userLocation?.ipAddress, "203.0.113.88")
+        XCTAssertEqual(vm.userLocation?.regionName, "Shanghai, 中国")
+        XCTAssertEqual(vm.userLocation?.isp, "China Telecom")
+        XCTAssertTrue(SelfIPProtocol.replies.withLock { $0.isEmpty })
+
+        // 2. 重建 OrbitViewModel 应恢复已保存的用户位置模式与快照
+        let relaunched = OrbitViewModel(
+            storageService: storage,
+            geoLocator: locator,
+            deviceLocationProvider: mockGPS,
+            userDefaults: defaults
+        )
+        XCTAssertEqual(relaunched.userLocationMode, .localIP)
+        XCTAssertEqual(relaunched.userLocation?.ipAddress, "203.0.113.88")
+
+        // 3. iPhone GPS 权限拒绝时置位 isUserLocationPermissionDenied
+        mockGPS.setResult(.failure(UserLocationError.permissionDenied))
+        vm.setUserLocationMode(.deviceGPS, autoRefresh: false)
+        await vm.refreshUserLocation(focusOnGlobe: false, showSuccessToast: false)
+        XCTAssertTrue(vm.isUserLocationPermissionDenied)
+        XCTAssertNotNil(vm.userLocationError)
+
+        // 4. iPhone GPS 成功返回位置
+        let gpsSnapshot = UserLocationSnapshot(
+            latitude: 35.6895,
+            longitude: 139.6917,
+            regionName: "Tokyo, 日本",
+            source: .deviceGPS,
+            ipAddress: nil,
+            isp: nil,
+            accuracyMeters: 25,
+            updatedAt: Date()
+        )
+        mockGPS.setResult(.success(gpsSnapshot))
+        await vm.refreshUserLocation(focusOnGlobe: true, showSuccessToast: false)
+        XCTAssertFalse(vm.isUserLocationPermissionDenied)
+        XCTAssertNil(vm.userLocationError)
+        XCTAssertEqual(vm.userLocation?.source, .deviceGPS)
+        XCTAssertEqual(vm.userLocation?.latitude ?? 0, 35.6895, accuracy: 0.0001)
+
+        // 5. 关闭定位清除当前位置快照
+        vm.setUserLocationMode(.off)
+        XCTAssertEqual(vm.userLocationMode, .off)
+        XCTAssertNil(vm.userLocation)
+    }
+
+    func testAzureEnvironmentsOAuthCostManagementAndVMSync() throws {
+        let originalLang = L10n.currentLanguage
+        defer { L10n.currentLanguage = originalLang }
+        L10n.currentLanguage = .zhHans
+
+        // 1. CloudProvider 宽容解析支持国际版与世纪互联中国版别名
+        XCTAssertEqual(CloudProvider.parseFlexible("Azure"), .azure)
+        XCTAssertEqual(CloudProvider.parseFlexible("Microsoft Azure"), .azure)
+        XCTAssertEqual(CloudProvider.parseFlexible("Azure China"), .azure)
+        XCTAssertEqual(CloudProvider.parseFlexible("21Vianet"), .azure)
+        XCTAssertEqual(CloudProvider.parseFlexible("世纪互联"), .azure)
+        XCTAssertEqual(CloudProvider.parseFlexible("微软云"), .azure)
+
+        // 2. 国际版 vs 中国版端点、OAuth2 Scope 与默认币种校验
+        XCTAssertEqual(AzureCloudEnvironment.global.authorityHost, "https://login.microsoftonline.com")
+        XCTAssertEqual(AzureCloudEnvironment.global.managementBaseURL, "https://management.azure.com")
+        XCTAssertEqual(AzureCloudEnvironment.global.oauthScope, "https://management.azure.com/.default")
+        XCTAssertEqual(AzureCloudEnvironment.global.defaultCurrency, "USD")
+
+        XCTAssertEqual(AzureCloudEnvironment.china.authorityHost, "https://login.chinacloudapi.cn")
+        XCTAssertEqual(AzureCloudEnvironment.china.managementBaseURL, "https://management.chinacloudapi.cn")
+        XCTAssertEqual(AzureCloudEnvironment.china.oauthScope, "https://management.chinacloudapi.cn/.default")
+        XCTAssertEqual(AzureCloudEnvironment.china.defaultCurrency, "CNY")
+
+        let globalCreds = AzureCredentials(
+            environment: .global,
+            tenantId: "tenant-global-1",
+            clientId: "client-global-1",
+            clientSecret: "sec+ret/with=special&chars",
+            subscriptionIdsCSV: "sub-1, sub-2, sub-1"
+        )
+        XCTAssertEqual(globalCreds.subscriptionIds, ["sub-1", "sub-2"])
+
+        let globalTokenReq = try AzureService.makeOAuthTokenRequest(credentials: globalCreds)
+        XCTAssertEqual(globalTokenReq.url?.absoluteString, "https://login.microsoftonline.com/tenant-global-1/oauth2/v2.0/token")
+        let globalBody = String(decoding: globalTokenReq.httpBody ?? Data(), as: UTF8.self)
+        XCTAssertTrue(globalBody.contains("grant_type=client_credentials"))
+        XCTAssertTrue(globalBody.contains("client_secret=sec%2Bret%2Fwith%3Dspecial%26chars"))
+        XCTAssertTrue(globalBody.contains("scope=https%3A%2F%2Fmanagement.azure.com%2F.default"))
+
+        let chinaCreds = AzureCredentials(
+            environment: .china,
+            tenantId: "tenant-cn-1",
+            clientId: "client-cn-1",
+            clientSecret: "cn-secret",
+            subscriptionIdsCSV: "sub-cn-1"
+        )
+        let chinaTokenReq = try AzureService.makeOAuthTokenRequest(credentials: chinaCreds)
+        XCTAssertEqual(chinaTokenReq.url?.absoluteString, "https://login.chinacloudapi.cn/tenant-cn-1/oauth2/v2.0/token")
+        let chinaBody = String(decoding: chinaTokenReq.httpBody ?? Data(), as: UTF8.self)
+        XCTAssertTrue(chinaBody.contains("scope=https%3A%2F%2Fmanagement.chinacloudapi.cn%2F.default"))
+
+        // 3. Cost Management 响应解析（兼容新版 Cost 与旧版/中国版 PreTaxCost）
+        let globalCostJSON = Data(#"""
+        {
+          "properties": {
+            "columns": [
+              {"name": "Cost", "type": "Number"},
+              {"name": "ServiceName", "type": "String"},
+              {"name": "Currency", "type": "String"}
+            ],
+            "rows": [
+              [4.25, "Storage", "USD"],
+              [18.75, "Virtual Machines", "USD"]
+            ]
+          }
+        }
+        """#.utf8)
+        let parsedGlobalCost = try AzureService.parseCostManagementResponse(globalCostJSON, fallbackCurrency: "USD")
+        XCTAssertEqual(parsedGlobalCost.total, 23.0, accuracy: 0.001)
+        XCTAssertEqual(parsedGlobalCost.currency, "USD")
+        XCTAssertEqual(parsedGlobalCost.items.first?.serviceName, "Virtual Machines")
+
+        let chinaCostJSON = Data(#"""
+        {
+          "properties": {
+            "columns": [
+              {"name": "PreTaxCost", "type": "Number"},
+              {"name": "ServiceName", "type": "String"},
+              {"name": "Currency", "type": "String"}
+            ],
+            "rows": [
+              [128.50, "Virtual Machines", "CNY"],
+              [19.50, "Bandwidth", "CNY"]
+            ]
+          }
+        }
+        """#.utf8)
+        let parsedChinaCost = try AzureService.parseCostManagementResponse(chinaCostJSON, fallbackCurrency: "CNY")
+        XCTAssertEqual(parsedChinaCost.total, 148.0, accuracy: 0.001)
+        XCTAssertEqual(parsedChinaCost.currency, "CNY")
+        XCTAssertEqual(parsedChinaCost.items.count, 2)
+
+        // 4. ARM VM + NIC + Public IP 关联解析（国际版 Linux + 中国版 Windows 内网回退）
+        let globalVMsJSON = Data(#"""
+        {
+          "value": [
+            {
+              "id": "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Compute/virtualMachines/az-jp-edge",
+              "name": "az-jp-edge",
+              "location": "japaneast",
+              "properties": {
+                "vmId": "vm-global-001",
+                "hardwareProfile": {"vmSize": "Standard_B2s"},
+                "storageProfile": {
+                  "imageReference": {"offer": "ubuntu-24_04-lts", "sku": "server"},
+                  "osDisk": {"osType": "Linux", "diskSizeGB": 64}
+                },
+                "networkProfile": {
+                  "networkInterfaces": [
+                    {"id": "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Network/networkInterfaces/nic-1", "properties": {"primary": true}}
+                  ]
+                },
+                "instanceView": {
+                  "statuses": [{"code": "PowerState/running", "displayStatus": "VM running"}]
+                }
+              }
+            }
+          ]
+        }
+        """#.utf8)
+        let globalNICsJSON = Data(#"""
+        {
+          "value": [
+            {
+              "id": "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Network/networkInterfaces/nic-1",
+              "properties": {
+                "ipConfigurations": [
+                  {
+                    "properties": {
+                      "privateIPAddress": "10.0.0.4",
+                      "publicIPAddress": {"id": "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Network/publicIPAddresses/pip-1"}
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+        """#.utf8)
+        let globalPIPsJSON = Data(#"""
+        {
+          "value": [
+            {
+              "id": "/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Network/publicIPAddresses/pip-1",
+              "properties": {"ipAddress": "20.210.10.20"}
+            }
+          ]
+        }
+        """#.utf8)
+
+        let globalNodes = try AzureService.parseVirtualMachinesResponse(
+            vmData: globalVMsJSON,
+            nicData: globalNICsJSON,
+            publicIPData: globalPIPsJSON,
+            environment: .global,
+            subscriptionId: "sub-1-abcdef"
+        )
+        XCTAssertEqual(globalNodes.count, 1)
+        XCTAssertEqual(globalNodes[0].provider, .azure)
+        XCTAssertEqual(globalNodes[0].ipAddress, "20.210.10.20")
+        XCTAssertEqual(globalNodes[0].port, 22)
+        XCTAssertEqual(globalNodes[0].cpuCores, 2)
+        XCTAssertEqual(globalNodes[0].memoryGB, 4.0)
+        XCTAssertEqual(globalNodes[0].diskGB, 64)
+        XCTAssertEqual(globalNodes[0].currency, .usd)
+        XCTAssertEqual(globalNodes[0].regionName, "Azure 日本东部 东京")
+        XCTAssertTrue(globalNodes[0].notes.contains("Azure VM #vm-global-001"))
+
+        let chinaVMsJSON = Data(#"""
+        {
+          "value": [
+            {
+              "id": "/subscriptions/sub-cn-1/resourceGroups/rg/providers/Microsoft.Compute/virtualMachines/az-sh-win",
+              "name": "az-sh-win",
+              "location": "chinaeast2",
+              "properties": {
+                "vmId": "vm-cn-888",
+                "hardwareProfile": {"vmSize": "Standard_D4s_v5"},
+                "storageProfile": {
+                  "osDisk": {"osType": "Windows"}
+                },
+                "networkProfile": {
+                  "networkInterfaces": [
+                    {"id": "/subscriptions/sub-cn-1/resourceGroups/rg/providers/Microsoft.Network/networkInterfaces/nic-cn-1"}
+                  ]
+                }
+              }
+            }
+          ]
+        }
+        """#.utf8)
+        let chinaNICsJSON = Data(#"""
+        {
+          "value": [
+            {
+              "id": "/subscriptions/sub-cn-1/resourceGroups/rg/providers/Microsoft.Network/networkInterfaces/nic-cn-1",
+              "properties": {
+                "ipConfigurations": [{"properties": {"privateIPAddress": "10.1.0.8"}}]
+              }
+            }
+          ]
+        }
+        """#.utf8)
+        let emptyPIPsJSON = Data(#"{"value": []}"#.utf8)
+
+        let chinaNodes = try AzureService.parseVirtualMachinesResponse(
+            vmData: chinaVMsJSON,
+            nicData: chinaNICsJSON,
+            publicIPData: emptyPIPsJSON,
+            environment: .china,
+            subscriptionId: "sub-cn-1"
+        )
+        XCTAssertEqual(chinaNodes.count, 1)
+        XCTAssertEqual(chinaNodes[0].ipAddress, "10.1.0.8")
+        XCTAssertEqual(chinaNodes[0].port, 3389)
+        XCTAssertEqual(chinaNodes[0].cpuCores, 4)
+        XCTAssertEqual(chinaNodes[0].memoryGB, 16.0)
+        XCTAssertEqual(chinaNodes[0].diskGB, 127)
+        XCTAssertEqual(chinaNodes[0].currency, .cny)
+        XCTAssertEqual(chinaNodes[0].regionName, "Azure 中国东部 2 上海")
+        XCTAssertTrue(chinaNodes[0].notes.contains("Azure CN VM #vm-cn-888"))
+
+        // 5. 区域坐标与双语转换
+        L10n.currentLanguage = .english
+        XCTAssertEqual(RegionPreset.localizeRegionName("Azure 中国东部 2 上海"), "Azure China East 2 Shanghai")
+        XCTAssertEqual(RegionPreset.azureCoordinate(for: "China North 3", environment: .china).regionName, "Azure China North 3 Hebei")
+        XCTAssertEqual(AzureService.estimateSpecs(for: "Standard_E8as_v5").cpu, 8)
+        XCTAssertEqual(AzureService.estimateSpecs(for: "Standard_E8as_v5").memoryGB, 64.0)
+    }
+
+    @MainActor
+    func testAzureGlobalAndChinaCoexistenceInBillingViewModel() async throws {
+        final class InMemorySecrets: SecretStoring, @unchecked Sendable {
+            private let lock = OSAllocatedUnfairLock(initialState: [String: String]())
+            func saveSecret(_ value: String, account: String) throws { lock.withLock { $0[account] = value } }
+            func readSecret(account: String) -> String? { lock.withLock { $0[account] } }
+            func deleteSecret(account: String) { lock.withLock { _ = $0.removeValue(forKey: account) } }
+        }
+
+        struct MockAzureClient: AzureClient {
+            func fetchCurrentMonthBilling(credentials: AzureCredentials) async throws -> AzureBillingSummary {
+                switch credentials.environment {
+                case .global:
+                    return AzureBillingSummary(
+                        environment: .global,
+                        subscriptionCount: credentials.subscriptionIds.count,
+                        totalCost: 25.50,
+                        currency: "USD",
+                        items: [AzureBillingLineItem(id: "VM", serviceName: "Virtual Machines", amount: 25.50, currency: "USD")],
+                        fetchedAt: Date()
+                    )
+                case .china:
+                    return AzureBillingSummary(
+                        environment: .china,
+                        subscriptionCount: credentials.subscriptionIds.count,
+                        totalCost: 180.00,
+                        currency: "CNY",
+                        items: [AzureBillingLineItem(id: "VM", serviceName: "Virtual Machines", amount: 180.00, currency: "CNY")],
+                        fetchedAt: Date()
+                    )
+                }
+            }
+
+            func fetchInstances(credentials: AzureCredentials) async throws -> [ServerNode] {
+                switch credentials.environment {
+                case .global:
+                    return [
+                        ServerNode(
+                            name: "az-us-vm",
+                            provider: .azure,
+                            regionName: "Azure East US Virginia",
+                            latitude: 37.3719,
+                            longitude: -79.8164,
+                            ipAddress: "20.1.2.3",
+                            notes: "Azure VM #global-vm-1 | Region: eastus"
+                        )
+                    ]
+                case .china:
+                    return [
+                        ServerNode(
+                            name: "az-cn-vm",
+                            provider: .azure,
+                            regionName: "Azure China East 2 Shanghai",
+                            latitude: 31.2304,
+                            longitude: 121.4737,
+                            ipAddress: "139.217.1.2",
+                            currency: .cny,
+                            notes: "Azure CN VM #china-vm-1 | Region: chinaeast2"
+                        )
+                    ]
+                }
+            }
+        }
+
+        struct NoopGeoLocator: IPGeoLocating {
+            func locate(hostOrIP: String) async throws -> IPGeoLocationResult {
+                throw IPGeoLocationError.lookupFailed("noop")
+            }
+        }
+
+        let suiteName = "com.orbitnode.azure.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let secrets = InMemorySecrets()
+        let billingVM = CloudBillingViewModel(
+            secretStore: secrets,
+            azureClient: MockAzureClient(),
+            geoLocator: NoopGeoLocator(),
+            userDefaults: defaults
+        )
+
+        // 同时独立保存 Azure 国际版 与 中国版 凭据
+        try billingVM.saveAzureCredentials(
+            environment: .global,
+            tenantId: "t-global",
+            clientId: "c-global-12345678",
+            clientSecret: "s-global",
+            subscriptionIdsCSV: "sub-g-1"
+        )
+        try billingVM.saveAzureCredentials(
+            environment: .china,
+            tenantId: "t-china",
+            clientId: "c-china-87654321",
+            clientSecret: "s-china",
+            subscriptionIdsCSV: "sub-c-1"
+        )
+        XCTAssertTrue(billingVM.isAzureGlobalConfigured)
+        XCTAssertTrue(billingVM.isAzureChinaConfigured)
+        XCTAssertTrue(billingVM.isAzureConfigured)
+        XCTAssertTrue(billingVM.hasAnyFreeRefreshBillingProvider)
+
+        // 留空 Secret 更新订阅 ID 应保留原密钥
+        try billingVM.saveAzureCredentials(
+            environment: .global,
+            tenantId: "t-global",
+            clientId: "c-global-12345678",
+            clientSecret: "",
+            subscriptionIdsCSV: "sub-g-1,sub-g-2"
+        )
+        XCTAssertEqual(billingVM.azureGlobalSubscriptions, "sub-g-1,sub-g-2")
+
+        // 全局免费刷新应同时拉取国际版 (USD) 与中国版 (CNY) 账单并按币种分别汇总
+        await billingVM.refreshAllFreeBilling()
+        XCTAssertEqual(billingVM.azureGlobalSummary?.totalCost ?? 0, 25.50, accuracy: 0.001)
+        XCTAssertEqual(billingVM.azureGlobalSummary?.subscriptionCount, 2)
+        XCTAssertEqual(billingVM.azureChinaSummary?.totalCost ?? 0, 180.00, accuracy: 0.001)
+
+        let totals = Dictionary(uniqueKeysWithValues: billingVM.combinedMonthTotalsByCurrency.map { ($0.currency, $0.total) })
+        XCTAssertEqual(totals["USD"] ?? 0, 25.50, accuracy: 0.001)
+        XCTAssertEqual(totals["CNY"] ?? 0, 180.00, accuracy: 0.001)
+
+        // 一键同步同时汇总国际版与中国版 VM，且实例 ID 标签可精准去重匹配
+        let existingGlobal = ServerNode(
+            name: "my-custom-name",
+            provider: .azure,
+            regionName: "East US",
+            latitude: 37.37,
+            longitude: -79.81,
+            ipAddress: "20.1.2.3",
+            port: 2222,
+            notes: "Azure VM #global-vm-1"
+        )
+        let preview = await billingVM.fetchInstancesPreview(for: .azure, existingServers: [existingGlobal])
+        XCTAssertEqual(preview?.importedNodes.count, 2)
+        XCTAssertEqual(preview?.matchedExistingCount, 1)
+        XCTAssertEqual(preview?.newlyAddedCount, 1)
+        XCTAssertEqual(CloudBillingViewModel.extractCloudInstanceTag(from: "Azure CN VM #china-vm-1 | Region: chinaeast2"), "Azure CN VM #china-vm-1")
+
+        // 单独清空中国版不影响国际版
+        billingVM.clearAzureCredentials(environment: .china)
+        XCTAssertFalse(billingVM.isAzureChinaConfigured)
+        XCTAssertNil(billingVM.azureChinaSummary)
+        XCTAssertTrue(billingVM.isAzureGlobalConfigured)
+        XCTAssertNotNil(billingVM.azureGlobalSummary)
     }
 
     @MainActor

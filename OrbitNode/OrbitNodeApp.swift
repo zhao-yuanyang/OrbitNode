@@ -8,10 +8,12 @@ struct OrbitNodeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MainGlobeView(viewModel: viewModel, billingViewModel: billingViewModel)
-                .environmentObject(languageManager)
-                .environment(\.locale, languageManager.effectiveLocale)
-                .preferredColorScheme(.dark)
+            OrbitLaunchContainer {
+                MainGlobeView(viewModel: viewModel, billingViewModel: billingViewModel)
+            }
+            .environmentObject(languageManager)
+            .environment(\.locale, languageManager.effectiveLocale)
+            .preferredColorScheme(.dark)
         }
     }
 }

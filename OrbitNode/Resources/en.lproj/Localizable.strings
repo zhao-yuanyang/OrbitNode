@@ -67,7 +67,6 @@
 "hud.online_summary" = "%d / %d Online";
 "hud.probing_all" = "Running global TCP probe...";
 "hud.expiring_soon" = "%d expiring soon";
-"hud.subtitle_global" = "OrbitNode · Global Nodes";
 "hud.filter_prefix" = "Filter: %@";
 "hud.a11y.probe_all" = "Probe all servers";
 "hud.a11y.billing" = "Cloud billing and sync";
@@ -76,6 +75,7 @@
 "hud.a11y.reset_globe" = "Fit current servers on globe";
 
 /* Drawer */
+"drawer.probe" = "Test all";
 "drawer.title" = "Servers";
 "drawer.expand" = "Expand";
 "drawer.collapse" = "Collapse";
@@ -117,14 +117,16 @@
 "detail.notes_empty" = "No notes yet. Tap Edit above to record deployed services or purpose.";
 
 /* Editor Sheet */
+"editor.name" = "Server name";
+"editor.address" = "IP address or hostname";
 "editor.title_add" = "Add Server";
 "editor.title_edit" = "Edit Server";
 "editor.locating_btn" = "Locating...";
 "editor.section.basic" = "Basic Info";
-"editor.name_placeholder" = "Server Name (e.g. Tokyo Relay)";
+"editor.name_placeholder" = "Tokyo Relay";
 "editor.provider" = "Provider";
 "editor.section.network" = "Network & TCP Probe";
-"editor.ip_placeholder" = "Public IP or Hostname (e.g. 1.1.1.1)";
+"editor.ip_placeholder" = "1.1.1.1";
 "editor.port" = "Probe Port";
 "editor.quick_ports" = "Quick Ports";
 "editor.section.coords" = "3D Globe Coordinates";
@@ -134,7 +136,7 @@
 "editor.latitude" = "Latitude (-90 ~ 90)";
 "editor.longitude" = "Longitude (-180 ~ 180)";
 "editor.coord_placeholder" = "Auto or manual";
-"editor.pick_preset" = "Or Choose from Cloud Region Presets";
+"editor.pick_preset" = "Choose a cloud region";
 "editor.coords_footer" = "Leave coordinates blank and tap Save to auto-locate from the public IP; override manually or pick a region preset anytime.";
 "editor.section.hardware" = "Hardware";
 "editor.cpu_cores" = "CPU Cores";
@@ -173,14 +175,16 @@
 "form.err.invalid_price" = "Price cannot be negative.";
 
 /* Settings Sheet */
+"settings.nodes" = "Servers";
+"settings.backup" = "Import & export JSON";
 "settings.title" = "Data & Settings";
 "settings.section.cloud" = "Cloud Billing & API";
 "settings.cloud_dashboard" = "Cloud Billing & Node Sync";
-"settings.cloud_credentials" = "Cloud Credentials (Keychain)";
-"settings.cloud_guide" = "Cloud API Setup Guide";
+"settings.cloud_credentials" = "Credentials";
+"settings.cloud_guide" = "API setup guide";
 "settings.relocate_all" = "Calibrate All Nodes by Public IP";
 "settings.relocating_all" = "Locating all nodes by IP...";
-"settings.cloud_footer" = "Native billing and server sync for AWS, GCP, Alibaba Cloud, DigitalOcean, and Vultr. Secrets stay encrypted in Keychain and are never exported.";
+"settings.cloud_footer" = "Credentials stay in Keychain on this device and are excluded from JSON backups.";
 "settings.section.export" = "JSON Export & Backup";
 "settings.saved_nodes" = "Saved Nodes";
 "settings.copy_all_json" = "Copy All Servers as JSON";
@@ -219,18 +223,18 @@
 "settings.confirm_clear_sample_msg" = "Only removes built-in sample servers. Your manually added or imported servers remain untouched.";
 
 /* Billing Dashboard */
+"billing.connect" = "Connect a provider";
+"billing.connect_action" = "Connect";
 "billing.title" = "Cloud Billing & Sync";
 "billing.api_guide_btn" = "API Guide";
 "billing.manage_keys_a11y" = "Manage cloud credentials";
-"billing.hero_title" = "Month-to-Date Multi-Cloud Spend";
-"billing.hero_ready_hint" = "Tap Refresh to fetch billing";
-"billing.hero_empty_hint" = "No Cloud Providers Connected";
+"billing.hero_title" = "Cloud spend this month";
+"billing.hero_ready_hint" = "No bill loaded yet";
+"billing.hero_empty_hint" = "No providers connected";
 "billing.syncing" = "Syncing";
-"billing.refresh_btn" = "Refresh";
-"billing.hero_subtitle" = "Native billing queries & server sync";
+"billing.refresh_btn" = "Refresh bills (excludes AWS)";
 "billing.manage_keys" = "Manage Keys";
 "billing.gcp_unconfigured" = "Add a read-only Service Account JSON to sync Compute Engine VMs globally; add a BigQuery billing export table to unlock live net billing.";
-"billing.gcp_connect" = "Connect GCP";
 "billing.gcp_net_payable" = "Net Payable";
 "billing.gcp_gross" = "Gross Cost";
 "billing.gcp_credits" = "Credits / Free Tier";
@@ -241,7 +245,6 @@
 "billing.gcp_vm_only_hint" = "Service Account ready for VM sync. Add a BigQuery billing export table in Credentials to enable billing.";
 "billing.gcp_sync_btn" = "Sync GCP Compute Engine VMs";
 "billing.do_unconfigured" = "Add a read-only API Token (billing:read + droplet:read) to view live monthly spend and sync Droplets to the globe.";
-"billing.do_connect" = "Connect DigitalOcean";
 "billing.do_mtd_usage" = "MTD Usage";
 "billing.do_credit_balance" = "Account Credit";
 "billing.do_due_balance" = "Account Balance";
@@ -250,20 +253,17 @@
 "billing.do_tap_refresh" = "Token configured. Tap refresh above to fetch DigitalOcean billing.";
 "billing.do_sync_btn" = "Sync DigitalOcean Droplets";
 "billing.vultr_unconfigured" = "Add a Vultr API Key to view pending charges, account balance, and sync instances with plan pricing.";
-"billing.vultr_connect" = "Connect Vultr";
 "billing.vultr_pending" = "Pending Charges";
 "billing.vultr_balance" = "Balance";
 "billing.vultr_tap_refresh" = "API Key configured. Tap refresh above to fetch Vultr billing.";
 "billing.vultr_sync_btn" = "Sync Vultr Instances";
 "billing.aws_unconfigured" = "Add a read-only IAM AccessKey to sync EC2 / Lightsail across regions for free, and query Cost Explorer on demand.";
-"billing.aws_connect" = "Connect AWS";
 "billing.aws_period_label" = "Cost Explorer (%@ ~ %@)";
 "billing.aws_breakdown" = "By AWS Service";
 "billing.aws_querying" = "Querying Cost Explorer...";
 "billing.aws_manual_query" = "Query AWS Monthly Cost (~$0.01/request)";
 "billing.aws_sync_btn" = "Sync AWS EC2 / Lightsail (Free)";
 "billing.aliyun_unconfigured" = "Add a read-only RAM AccessKey to fetch monthly bills, balance, and sync ECS / SWAS instances (including expiry dates).";
-"billing.aliyun_connect" = "Connect Alibaba Cloud";
 "billing.aliyun_payable" = "Monthly Payable";
 "billing.aliyun_available" = "Available Balance";
 "billing.aliyun_discount" = "Discounts";
@@ -271,7 +271,12 @@
 "billing.aliyun_discount_prefix" = "Saved %@";
 "billing.aliyun_tap_refresh" = "RAM credentials configured. Tap refresh above to fetch billing.";
 "billing.aliyun_sync_btn" = "Sync Alibaba Cloud ECS / SWAS";
-"billing.local_estimate_title" = "Local Globe Estimated Monthly Cost";
+"billing.azure_unconfigured" = "Add a read-only Microsoft Entra ID Service Principal (Reader + Cost Management Reader) to view free monthly spend and sync VMs on both Azure Global and Azure China (21Vianet).";
+"billing.azure_mtd_label" = "Cost Management MTD (%d sub(s))";
+"billing.azure_breakdown" = "By Azure Service";
+"billing.azure_tap_refresh" = "Azure Service Principal configured. Tap refresh above to query monthly spend.";
+"billing.azure_sync_btn" = "Sync Microsoft Azure VMs (Free)";
+"billing.local_estimate_title" = "Local monthly estimate";
 "billing.local_estimate_empty" = "All registered nodes are Free Tier or Pay-as-you-go.";
 "billing.syncing_provider" = "Fetching %@ instances...";
 "billing.view_guide" = "View Setup Guide";
@@ -318,6 +323,20 @@
 "creds.aliyun.sk_saved" = "Saved (enter new Secret to replace)";
 "creds.aliyun.sk_empty" = "RAM AccessKey Secret";
 "creds.aliyun.footer" = "Use a dedicated read-only RAM user with AliyunBSSReadOnlyAccess, AliyunECSReadOnlyAccess, and AliyunSWASReadOnlyAccess.";
+"creds.azure.header" = "Microsoft Azure (Global & China 21Vianet · Billing + VM Sync)";
+"creds.azure.env_picker" = "Azure Cloud";
+"creds.azure.tenant_placeholder" = "Directory (Tenant) ID";
+"creds.azure.client_id_placeholder" = "Application (Client) ID";
+"creds.azure.secret_saved" = "Client Secret saved (leave blank to keep, or enter new value)";
+"creds.azure.secret_empty" = "Client Secret";
+"creds.azure.subs_label" = "Subscription ID(s) (comma-separated)";
+"creds.azure.subs_placeholder" = "00000000-0000-0000-0000-000000000000";
+"creds.azure.footer_global" = "Global endpoints: login.microsoftonline.com / management.azure.com. Least-privilege roles: Reader (VMs & Public IPs) + Cost Management Reader (free MTD billing). Global and China can both be saved independently.";
+"creds.azure.footer_china" = "Azure China (21Vianet) endpoints: login.chinacloudapi.cn / management.chinacloudapi.cn. Grant Reader + Cost Management Reader on portal.azure.cn.";
+"azure.env.global" = "Global";
+"azure.env.china" = "China (21Vianet)";
+"azure.env.global_short" = "Global";
+"azure.env.china_short" = "China (21Vianet)";
 "creds.toast.pasted_sa" = "Pasted Service Account JSON";
 "creds.toast.clipboard_empty" = "Clipboard is empty";
 "creds.toast.pasted_do" = "Pasted DigitalOcean Token";
@@ -330,8 +349,8 @@
 
 /* API Guide */
 "guide.title" = "Cloud API Setup Guide";
-"guide.security_title" = "Native Direct Connections · Keychain Encrypted";
-"guide.security_body" = "AWS, GCP, Alibaba Cloud, DigitalOcean, and Vultr are all built in natively with zero external dependencies. Always create least-privilege read-only credentials; secrets stay in your iPhone Keychain and are never exported.";
+"guide.security_title" = "Read-only access";
+"guide.security_body" = "Create a dedicated read-only key with just the permissions below. Credentials stay in Keychain and are excluded from backups.";
 "guide.auth_label" = "Authentication";
 "guide.endpoints_label" = "Official Endpoints";
 "guide.steps_label" = "Console Setup Steps";
@@ -381,3 +400,37 @@
 /* Keychain Errors */
 "keychain.err.encoding" = "Failed to encode credential text.";
 "keychain.err.osstatus" = "System Keychain operation failed (status %d).";
+
+/* User Location */
+"location.section" = "My Location on Globe";
+"location.footer" = "Choose how to show your current position on the 3D globe. iPhone GPS requests one-shot location only while in use; Public IP needs no location permission.";
+"location.mode_picker" = "Location Source";
+"location.mode.off" = "Off";
+"location.mode.gps" = "iPhone GPS";
+"location.mode.ip" = "Public IP";
+"location.source.gps" = "iPhone GPS";
+"location.source.ip" = "Public IP";
+"location.pin_title" = "My Location";
+"location.a11y.pin" = "My location: %@";
+"location.a11y.globe_button" = "My location";
+"location.dialog.title" = "Show My Location on Globe";
+"location.dialog.message" = "Pick how OrbitNode finds your current position. You can switch or turn it off anytime in Data & Settings.";
+"location.dialog.use_gps" = "Use iPhone Location (GPS)";
+"location.dialog.use_ip" = "Use Public IP (No Permission)";
+"location.refresh_btn" = "Update Location Now";
+"location.locating" = "Locating...";
+"location.hide_action" = "Hide My Location on Globe";
+"location.switch_to_ip" = "Switch to Public IP";
+"location.open_settings" = "Open Settings";
+"location.details_title" = "Location Details";
+"location.coordinates" = "Coordinates";
+"location.public_ip" = "Current Public IP";
+"location.network_isp" = "Network / ISP";
+"location.accuracy" = "Accuracy";
+"location.nearest_server" = "Nearest Server Node";
+"location.distance_km" = "~%d km";
+"location.toast.updated" = "Location updated: %@";
+"location.err.denied" = "iPhone location permission is denied. Enable it in Settings or switch to Public IP location.";
+"location.err.disabled" = "Location Services are turned off.";
+"location.err.timeout" = "iPhone location request timed out. Try again or switch to Public IP.";
+"location.err.failed" = "Could not determine location: %@";

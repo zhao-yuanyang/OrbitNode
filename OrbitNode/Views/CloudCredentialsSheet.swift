@@ -6,7 +6,7 @@ struct CloudCredentialsSheet: View {
     @EnvironmentObject private var languageManager: LanguageManager
 
     @Environment(\.dismiss) private var dismiss
-    @State private var selectedProvider: CloudProvider = .aws
+    @State private var selectedProvider: CloudProvider
 
     @State private var gcpServiceAccountInput = ""
     @State private var gcpComputeProjectsInput = ""
@@ -24,57 +24,60 @@ struct CloudCredentialsSheet: View {
     @State private var aliyunSKInput = ""
     @State private var aliyunRegionsInput = ""
 
+    @State private var azureEnv: AzureCloudEnvironment = .global
+    @State private var azureTenantInput = ""
+    @State private var azureClientIdInput = ""
+    @State private var azureClientSecretInput = ""
+    @State private var azureSubsInput = ""
+
     @State private var statusBanner: ToastItem?
     @State private var bannerTask: Task<Void, Never>?
     @State private var isShowingAPIGuide = false
 
-    private var accentCyan: Color {
-        Color(red: 0.22, green: 0.74, blue: 0.97)
-    }
-
-    private var supportedProviders: [CloudProvider] {
-        CloudProvider.integratedProviders
+    init(billingViewModel: CloudBillingViewModel, initialProvider: CloudProvider = .aws) {
+        self.billingViewModel = billingViewModel
+        _selectedProvider = State(initialValue: initialProvider == .other ? .aws : initialProvider)
     }
 
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                Form {
-                    Section {
-                        Picker(L10n.tr("creds.select_provider"), selection: $selectedProvider) {
-                            ForEach(supportedProviders) { provider in
-                                Text(provider.displayName).tag(provider)
-                            }
+                VStack(spacing: 0) {
+                    ProviderPicker(selection: $selectedProvider)
+                        .padding(.vertical, 10)
+                    Form {
+                        switch selectedProvider {
+                        case .gcp: gcpFormSections
+                        case .azure: azureFormSections
+                        case .digitalOcean: digitalOceanFormSections
+                        case .vultr: vultrFormSections
+                        case .aws: awsFormSections
+                        case .aliyun: aliyunFormSections
+                        case .other: EmptyView()
                         }
-                        .pickerStyle(.menu)
-                        .id("creds-provider-picker-\(languageManager.effectiveLocale.identifier)")
 
-                        Button {
-                            HapticService.impact(.light)
-                            isShowingAPIGuide = true
-                        } label: {
-                            HStack {
-                                Label(L10n.tr("creds.view_provider_guide", selectedProvider.displayName), systemImage: "book.pages.fill")
-                                    .foregroundStyle(accentCyan)
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(.secondary)
+                        Section {
+                            Button {
+                                HapticService.impact(.light)
+                                isShowingAPIGuide = true
+                            } label: {
+                                HStack {
+                                    Label(L10n.tr("creds.view_provider_guide", selectedProvider.displayName), systemImage: "book")
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.caption.bold())
+                                }
                             }
+                        } footer: {
+                            Label(L10n.tr("creds.keychain_footer"), systemImage: "lock.shield")
+                                .font(.footnote)
+                                .foregroundStyle(OrbitStyle.muted)
                         }
-                    } footer: {
-                        Text(L10n.tr("creds.keychain_footer"))
+                        .listRowBackground(OrbitStyle.panel)
                     }
-
-                    switch selectedProvider {
-                    case .gcp: gcpFormSections
-                    case .digitalOcean: digitalOceanFormSections
-                    case .vultr: vultrFormSections
-                    case .aws: awsFormSections
-                    case .aliyun: aliyunFormSections
-                    case .other: EmptyView()
-                    }
+                    .orbitForm()
+                    .id(selectedProvider)
                 }
+                .background(OrbitStyle.ink.ignoresSafeArea())
 
                 if let statusBanner {
                     ToastBannerView(item: statusBanner)
@@ -97,6 +100,11 @@ struct CloudCredentialsSheet: View {
                 gcpComputeProjectsInput = billingViewModel.gcpConfig.computeProjectIds
                 awsRegionsInput = billingViewModel.awsRegionConfig.syncRegionsCSV
                 aliyunRegionsInput = billingViewModel.aliyunRegionConfig.syncRegionsCSV
+                syncAzureInputs(for: azureEnv)
+            }
+            .onChange(of: azureEnv) { _, newEnv in
+                HapticService.selection()
+                syncAzureInputs(for: newEnv)
             }
             .sheet(isPresented: $isShowingAPIGuide) {
                 CloudAPIGuideSheet(initialProvider: selectedProvider)
@@ -130,7 +138,7 @@ struct CloudCredentialsSheet: View {
                                 if gcpQueryProjectInput.isEmpty { gcpQueryProjectInput = parsed.projectId }
                                 if gcpComputeProjectsInput.isEmpty { gcpComputeProjectsInput = parsed.projectId }
                             }
-                            showBanner(L10n.tr("creds.toast.pasted_sa"), icon: "doc.on.clipboard", tint: accentCyan)
+                            showBanner(L10n.tr("creds.toast.pasted_sa"), icon: "doc.on.clipboard", tint: Color.accentColor)
                         } else {
                             showBanner(L10n.tr("creds.toast.clipboard_empty"), icon: "exclamationmark.circle.fill", tint: .orange)
                         }
@@ -139,7 +147,7 @@ struct CloudCredentialsSheet: View {
                             .font(.system(size: 11, weight: .semibold))
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(accentCyan)
+                    .foregroundStyle(Color.accentColor)
                 }
 
                 ZStack(alignment: .topLeading) {
@@ -149,14 +157,15 @@ struct CloudCredentialsSheet: View {
                                 ? L10n.tr("creds.gcp.sa_saved_placeholder")
                                 : L10n.tr("creds.gcp.sa_empty_placeholder")
                         )
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.system(.caption, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.32))
                         .padding(.top, 8)
                         .padding(.leading, 4)
                         .allowsHitTesting(false)
                     }
                     TextEditor(text: $gcpServiceAccountInput)
-                        .font(.system(size: 11, design: .monospaced))
+                        .scrollContentBackground(.hidden)
+                        .font(.system(.caption, design: .monospaced))
                         .frame(minHeight: 92)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -200,14 +209,11 @@ struct CloudCredentialsSheet: View {
                     HStack(spacing: 6) {
                         if billingViewModel.isLoadingGCP { ProgressView().scaleEffect(0.75) }
                         Text(gcpTableInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? L10n.tr("creds.save_creds") : L10n.tr("creds.save_and_test"))
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.subheadline.weight(.semibold))
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(CloudProvider.gcp.tintColor)
+                .buttonStyle(OrbitButtonStyle())
                 .disabled(billingViewModel.isLoadingGCP)
-
-                Spacer()
 
                 if billingViewModel.isGCPComputeConfigured {
                     Button(L10n.tr("common.clear"), role: .destructive) {
@@ -218,16 +224,25 @@ struct CloudCredentialsSheet: View {
                         gcpQueryProjectInput = ""
                         showBanner(L10n.tr("creds.toast.cleared_provider", "GCP"), icon: "trash.fill", tint: .orange)
                     }
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
             }
+            .padding(.vertical, 5)
 
             if let err = billingViewModel.gcpErrorMessage { errorText(err) }
         } header: {
             Text(L10n.tr("creds.gcp.header"))
+                .font(.footnote.weight(.medium))
+                .textCase(nil)
+                .foregroundStyle(OrbitStyle.muted)
         } footer: {
             Text(L10n.tr("creds.gcp.footer"))
+                .lineSpacing(3)
+                .foregroundStyle(OrbitStyle.muted)
         }
+        .listRowBackground(OrbitStyle.panel)
     }
 
     // MARK: - 2. DigitalOcean
@@ -248,7 +263,7 @@ struct CloudCredentialsSheet: View {
             HStack(spacing: 10) {
                 pasteButton { text in
                     doTokenInput = text
-                    showBanner(L10n.tr("creds.toast.pasted_do"), icon: "doc.on.clipboard", tint: accentCyan)
+                    showBanner(L10n.tr("creds.toast.pasted_do"), icon: "doc.on.clipboard", tint: Color.accentColor)
                 }
 
                 Button {
@@ -257,14 +272,11 @@ struct CloudCredentialsSheet: View {
                     HStack(spacing: 6) {
                         if billingViewModel.isLoadingDO { ProgressView().scaleEffect(0.75) }
                         Text(L10n.tr("creds.save_and_test"))
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.subheadline.weight(.semibold))
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(CloudProvider.digitalOcean.tintColor)
+                .buttonStyle(OrbitButtonStyle())
                 .disabled(billingViewModel.isLoadingDO)
-
-                Spacer()
 
                 if billingViewModel.isDigitalOceanConfigured {
                     Button(L10n.tr("common.clear"), role: .destructive) {
@@ -272,16 +284,25 @@ struct CloudCredentialsSheet: View {
                         doTokenInput = ""
                         showBanner(L10n.tr("creds.toast.cleared_provider", "DigitalOcean"), icon: "trash.fill", tint: .orange)
                     }
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
             }
+            .padding(.vertical, 5)
 
             if let err = billingViewModel.doErrorMessage { errorText(err) }
         } header: {
             Text(L10n.tr("creds.do.header"))
+                .font(.footnote.weight(.medium))
+                .textCase(nil)
+                .foregroundStyle(OrbitStyle.muted)
         } footer: {
             Text(L10n.tr("creds.do.footer"))
+                .lineSpacing(3)
+                .foregroundStyle(OrbitStyle.muted)
         }
+        .listRowBackground(OrbitStyle.panel)
     }
 
     // MARK: - 3. Vultr
@@ -302,7 +323,7 @@ struct CloudCredentialsSheet: View {
             HStack(spacing: 10) {
                 pasteButton { text in
                     vultrKeyInput = text
-                    showBanner(L10n.tr("creds.toast.pasted_vultr"), icon: "doc.on.clipboard", tint: accentCyan)
+                    showBanner(L10n.tr("creds.toast.pasted_vultr"), icon: "doc.on.clipboard", tint: Color.accentColor)
                 }
 
                 Button {
@@ -311,14 +332,11 @@ struct CloudCredentialsSheet: View {
                     HStack(spacing: 6) {
                         if billingViewModel.isLoadingVultr { ProgressView().scaleEffect(0.75) }
                         Text(L10n.tr("creds.save_and_test"))
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.subheadline.weight(.semibold))
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(CloudProvider.vultr.tintColor)
+                .buttonStyle(OrbitButtonStyle())
                 .disabled(billingViewModel.isLoadingVultr)
-
-                Spacer()
 
                 if billingViewModel.isVultrConfigured {
                     Button(L10n.tr("common.clear"), role: .destructive) {
@@ -326,16 +344,25 @@ struct CloudCredentialsSheet: View {
                         vultrKeyInput = ""
                         showBanner(L10n.tr("creds.toast.cleared_provider", "Vultr"), icon: "trash.fill", tint: .orange)
                     }
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
             }
+            .padding(.vertical, 5)
 
             if let err = billingViewModel.vultrErrorMessage { errorText(err) }
         } header: {
             Text(L10n.tr("creds.vultr.header"))
+                .font(.footnote.weight(.medium))
+                .textCase(nil)
+                .foregroundStyle(OrbitStyle.muted)
         } footer: {
             Text(L10n.tr("creds.vultr.footer"))
+                .lineSpacing(3)
+                .foregroundStyle(OrbitStyle.muted)
         }
+        .listRowBackground(OrbitStyle.panel)
     }
 
     // MARK: - 4. AWS
@@ -380,12 +407,9 @@ struct CloudCredentialsSheet: View {
                     saveAWS()
                 } label: {
                     Text(L10n.tr("creds.save_creds"))
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.subheadline.weight(.semibold))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(CloudProvider.aws.tintColor)
-
-                Spacer()
+                .buttonStyle(OrbitButtonStyle())
 
                 if billingViewModel.isAWSConfigured {
                     Button(L10n.tr("common.clear"), role: .destructive) {
@@ -394,16 +418,25 @@ struct CloudCredentialsSheet: View {
                         awsSKInput = ""
                         showBanner(L10n.tr("creds.toast.cleared_provider", "AWS"), icon: "trash.fill", tint: .orange)
                     }
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
             }
+            .padding(.vertical, 5)
 
             if let err = billingViewModel.awsErrorMessage { errorText(err) }
         } header: {
             Text(L10n.tr("creds.aws.header"))
+                .font(.footnote.weight(.medium))
+                .textCase(nil)
+                .foregroundStyle(OrbitStyle.muted)
         } footer: {
             Text(L10n.tr("creds.aws.footer"))
+                .lineSpacing(3)
+                .foregroundStyle(OrbitStyle.muted)
         }
+        .listRowBackground(OrbitStyle.panel)
     }
 
     // MARK: - 5. Alibaba Cloud
@@ -450,14 +483,11 @@ struct CloudCredentialsSheet: View {
                     HStack(spacing: 6) {
                         if billingViewModel.isLoadingAliyun { ProgressView().scaleEffect(0.75) }
                         Text(L10n.tr("creds.save_and_test"))
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.subheadline.weight(.semibold))
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(CloudProvider.aliyun.tintColor)
+                .buttonStyle(OrbitButtonStyle())
                 .disabled(billingViewModel.isLoadingAliyun)
-
-                Spacer()
 
                 if billingViewModel.isAliyunConfigured {
                     Button(L10n.tr("common.clear"), role: .destructive) {
@@ -466,16 +496,119 @@ struct CloudCredentialsSheet: View {
                         aliyunSKInput = ""
                         showBanner(L10n.tr("creds.toast.cleared_provider", CloudProvider.aliyun.displayName), icon: "trash.fill", tint: .orange)
                     }
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
             }
+            .padding(.vertical, 5)
 
             if let err = billingViewModel.aliyunErrorMessage { errorText(err) }
         } header: {
             Text(L10n.tr("creds.aliyun.header"))
+                .font(.footnote.weight(.medium))
+                .textCase(nil)
+                .foregroundStyle(OrbitStyle.muted)
         } footer: {
             Text(L10n.tr("creds.aliyun.footer"))
+                .lineSpacing(3)
+                .foregroundStyle(OrbitStyle.muted)
         }
+        .listRowBackground(OrbitStyle.panel)
+    }
+
+    // MARK: - 6. Microsoft Azure（国际版 Global & 中国版 世纪互联 21Vianet）
+
+    @ViewBuilder
+    private var azureFormSections: some View {
+        let isConfigured = azureEnv == .global ? billingViewModel.isAzureGlobalConfigured : billingViewModel.isAzureChinaConfigured
+        let clientHint = azureEnv == .global ? billingViewModel.azureGlobalClientHint : billingViewModel.azureChinaClientHint
+        let isLoading = azureEnv == .global ? billingViewModel.isLoadingAzureGlobal : billingViewModel.isLoadingAzureChina
+        let errorMsg = azureEnv == .global ? billingViewModel.azureGlobalErrorMessage : billingViewModel.azureChinaErrorMessage
+
+        Section {
+            Picker(L10n.tr("creds.azure.env_picker"), selection: $azureEnv) {
+                Text("azure.env.global_short").tag(AzureCloudEnvironment.global)
+                Text("azure.env.china_short").tag(AzureCloudEnvironment.china)
+            }
+            .pickerStyle(.segmented)
+
+            credentialStatusRow(
+                provider: .azure,
+                configured: isConfigured,
+                detail: clientHint.map { "\(azureEnv.portalHost) · \($0)" } ?? azureEnv.portalHost
+            )
+
+            TextField(L10n.tr("creds.azure.tenant_placeholder"), text: $azureTenantInput)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .font(.system(.body, design: .monospaced))
+
+            TextField(L10n.tr("creds.azure.client_id_placeholder"), text: $azureClientIdInput)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .font(.system(.body, design: .monospaced))
+
+            SecureField(
+                isConfigured ? L10n.tr("creds.azure.secret_saved") : L10n.tr("creds.azure.secret_empty"),
+                text: $azureClientSecretInput
+            )
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .font(.system(.body, design: .monospaced))
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.tr("creds.azure.subs_label"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField(L10n.tr("creds.azure.subs_placeholder"), text: $azureSubsInput)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.system(size: 12, design: .monospaced))
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    saveAzure()
+                } label: {
+                    HStack(spacing: 6) {
+                        if isLoading { ProgressView().scaleEffect(0.75) }
+                        Text(L10n.tr("creds.save_and_test"))
+                            .font(.subheadline.weight(.semibold))
+                    }
+                }
+                .buttonStyle(OrbitButtonStyle())
+                .disabled(isLoading)
+
+                if isConfigured {
+                    Button(L10n.tr("common.clear"), role: .destructive) {
+                        billingViewModel.clearAzureCredentials(environment: azureEnv)
+                        syncAzureInputs(for: azureEnv)
+                        showBanner(
+                            L10n.tr("creds.toast.cleared_provider", "Azure \(azureEnv.shortLabel)"),
+                            icon: "trash.fill",
+                            tint: .orange
+                        )
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+            .padding(.vertical, 5)
+
+            if let errorMsg { errorText(errorMsg) }
+        } header: {
+            Text(L10n.tr("creds.azure.header"))
+                .font(.footnote.weight(.medium))
+                .textCase(nil)
+                .foregroundStyle(OrbitStyle.muted)
+        } footer: {
+            Text(L10n.tr(azureEnv == .global ? "creds.azure.footer_global" : "creds.azure.footer_china"))
+                .lineSpacing(3)
+                .foregroundStyle(OrbitStyle.muted)
+        }
+        .listRowBackground(OrbitStyle.panel)
     }
 
     // MARK: - 保存动作
@@ -493,11 +626,11 @@ struct CloudCredentialsSheet: View {
                 Task {
                     await billingViewModel.refreshGCPBilling()
                     if billingViewModel.gcpErrorMessage == nil {
-                        showBanner(L10n.tr("creds.toast.gcp_saved_billing"), icon: "checkmark.circle.fill", tint: Color(red: 0.13, green: 0.80, blue: 0.45))
+                        showBanner(L10n.tr("creds.toast.gcp_saved_billing"), icon: "checkmark.circle.fill", tint: Color.accentColor)
                     }
                 }
             } else {
-                showBanner(L10n.tr("creds.toast.gcp_saved_vm"), icon: "checkmark.circle.fill", tint: Color(red: 0.13, green: 0.80, blue: 0.45))
+                showBanner(L10n.tr("creds.toast.gcp_saved_vm"), icon: "checkmark.circle.fill", tint: Color.accentColor)
             }
         } catch {
             HapticService.notification(.error)
@@ -516,7 +649,7 @@ struct CloudCredentialsSheet: View {
             Task {
                 await billingViewModel.refreshDigitalOceanBilling()
                 if billingViewModel.doErrorMessage == nil {
-                    showBanner(L10n.tr("creds.toast.verified_billing", "DigitalOcean"), icon: "checkmark.circle.fill", tint: Color(red: 0.13, green: 0.80, blue: 0.45))
+                    showBanner(L10n.tr("creds.toast.verified_billing", "DigitalOcean"), icon: "checkmark.circle.fill", tint: Color.accentColor)
                 }
             }
         } catch {
@@ -536,7 +669,7 @@ struct CloudCredentialsSheet: View {
             Task {
                 await billingViewModel.refreshVultrBilling()
                 if billingViewModel.vultrErrorMessage == nil {
-                    showBanner(L10n.tr("creds.toast.verified_billing", "Vultr"), icon: "checkmark.circle.fill", tint: Color(red: 0.13, green: 0.80, blue: 0.45))
+                    showBanner(L10n.tr("creds.toast.verified_billing", "Vultr"), icon: "checkmark.circle.fill", tint: Color.accentColor)
                 }
             }
         } catch {
@@ -554,7 +687,7 @@ struct CloudCredentialsSheet: View {
             )
             awsAKInput = ""
             awsSKInput = ""
-            showBanner(L10n.tr("creds.toast.aws_saved"), icon: "checkmark.circle.fill", tint: Color(red: 0.13, green: 0.80, blue: 0.45))
+            showBanner(L10n.tr("creds.toast.aws_saved"), icon: "checkmark.circle.fill", tint: Color.accentColor)
         } catch {
             HapticService.notification(.error)
             billingViewModel.awsErrorMessage = error.localizedDescription
@@ -573,7 +706,7 @@ struct CloudCredentialsSheet: View {
             Task {
                 await billingViewModel.refreshAliyunBilling()
                 if billingViewModel.aliyunErrorMessage == nil {
-                    showBanner(L10n.tr("creds.toast.verified_billing", CloudProvider.aliyun.displayName), icon: "checkmark.circle.fill", tint: Color(red: 0.13, green: 0.80, blue: 0.45))
+                    showBanner(L10n.tr("creds.toast.verified_billing", CloudProvider.aliyun.displayName), icon: "checkmark.circle.fill", tint: Color.accentColor)
                 }
             }
         } catch {
@@ -582,23 +715,69 @@ struct CloudCredentialsSheet: View {
         }
     }
 
+    private func syncAzureInputs(for env: AzureCloudEnvironment) {
+        azureClientSecretInput = ""
+        switch env {
+        case .global:
+            azureTenantInput = billingViewModel.azureGlobalTenantId
+            azureClientIdInput = billingViewModel.azureGlobalClientId
+            azureSubsInput = billingViewModel.azureGlobalSubscriptions
+        case .china:
+            azureTenantInput = billingViewModel.azureChinaTenantId
+            azureClientIdInput = billingViewModel.azureChinaClientId
+            azureSubsInput = billingViewModel.azureChinaSubscriptions
+        }
+    }
+
+    private func saveAzure() {
+        let targetEnv = azureEnv
+        do {
+            try billingViewModel.saveAzureCredentials(
+                environment: targetEnv,
+                tenantId: azureTenantInput,
+                clientId: azureClientIdInput,
+                clientSecret: azureClientSecretInput,
+                subscriptionIdsCSV: azureSubsInput
+            )
+            azureClientSecretInput = ""
+            Task {
+                await billingViewModel.refreshAzureBilling(environment: targetEnv)
+                let err = targetEnv == .global ? billingViewModel.azureGlobalErrorMessage : billingViewModel.azureChinaErrorMessage
+                if err == nil {
+                    showBanner(
+                        L10n.tr("creds.toast.verified_billing", "Azure \(targetEnv.shortLabel)"),
+                        icon: "checkmark.circle.fill",
+                        tint: Color.accentColor
+                    )
+                }
+            }
+        } catch {
+            HapticService.notification(.error)
+            switch targetEnv {
+            case .global: billingViewModel.azureGlobalErrorMessage = error.localizedDescription
+            case .china: billingViewModel.azureChinaErrorMessage = error.localizedDescription
+            }
+        }
+    }
+
     // MARK: - 复用行组件
 
     private func credentialStatusRow(provider: CloudProvider, configured: Bool, detail: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                ProviderBadgeView(provider: provider)
+                ProviderIcon(provider: provider, size: 36)
+                Text(provider.displayName).font(.headline)
                 Spacer()
                 Label(
                     configured ? L10n.tr("common.configured_keychain") : L10n.tr("common.unconfigured"),
                     systemImage: configured ? "checkmark.shield.fill" : "circle.dashed"
                 )
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(configured ? Color(red: 0.13, green: 0.80, blue: 0.45) : .secondary)
+                .foregroundStyle(configured ? Color.accentColor : .secondary)
             }
             if let detail, !detail.isEmpty {
                 Text(detail)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.65))
                     .lineLimit(1)
             }
@@ -617,13 +796,14 @@ struct CloudCredentialsSheet: View {
                 .font(.system(size: 12, weight: .semibold))
         }
         .buttonStyle(.bordered)
-        .tint(accentCyan)
+        .fixedSize(horizontal: true, vertical: false)
+        .tint(Color.accentColor)
     }
 
     private func errorText(_ err: String) -> some View {
         Label(err, systemImage: "exclamationmark.triangle.fill")
             .font(.system(size: 12))
-            .foregroundStyle(Color(red: 0.96, green: 0.35, blue: 0.38))
+            .foregroundStyle(OrbitStyle.critical)
     }
 
     private func showBanner(_ message: String, icon: String, tint: Color) {

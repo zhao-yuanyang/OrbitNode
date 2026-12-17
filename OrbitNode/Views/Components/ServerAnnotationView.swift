@@ -17,6 +17,7 @@ struct ServerAnnotationView: View {
     let isSelected: Bool
     let onTap: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isBreathing = false
 
     private var statusColor: Color {
@@ -35,14 +36,17 @@ struct ServerAnnotationView: View {
                     Circle()
                         .fill(statusColor.opacity(0.45))
                         .frame(width: 14, height: 14)
-                        .scaleEffect(isBreathing ? 2.2 : 1.0)
+                        .scaleEffect(isBreathing ? 2.2 : 1.6)
                         .opacity(isBreathing ? 0.0 : 0.65)
                         .animation(
-                            .easeOut(duration: pulseDuration)
+                            reduceMotion ? nil : .easeOut(duration: pulseDuration)
                                 .repeatForever(autoreverses: false),
                             value: isBreathing
                         )
 
+                    Circle()
+                        .strokeBorder(statusColor.opacity(0.65), lineWidth: 1)
+                        .frame(width: 22, height: 22)
                     if isSelected {
                         Circle()
                             .stroke(Color.white.opacity(0.92), lineWidth: 1.6)
@@ -51,12 +55,12 @@ struct ServerAnnotationView: View {
 
                     Circle()
                         .fill(statusColor)
-                        .frame(width: 10, height: 10)
+                        .frame(width: 12, height: 12)
                         .overlay(
                             Circle()
                                 .stroke(Color.white.opacity(0.92), lineWidth: 1.4)
                         )
-                        .shadow(color: statusColor.opacity(0.85), radius: 4)
+                        .shadow(color: statusColor.opacity(0.85), radius: 6)
                 }
                 .frame(width: Self.dotFrameSize, height: Self.dotFrameSize)
 
@@ -65,6 +69,7 @@ struct ServerAnnotationView: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
+                        .truncationMode(.middle)
 
                     if let ms = probeState.latencyMs {
                         Text("\(ms)ms")
@@ -76,28 +81,32 @@ struct ServerAnnotationView: View {
                             .foregroundStyle(statusColor)
                     }
                 }
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 9)
+                .frame(maxWidth: 172)
                 .frame(height: Self.labelHeight)
                 .background(
-                    Capsule()
-                        .fill(Color(red: 0.06, green: 0.09, blue: 0.14).opacity(0.84))
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(OrbitStyle.ink.opacity(0.9))
                 )
                 .overlay(
-                    Capsule()
+                    RoundedRectangle(cornerRadius: 8)
                         .strokeBorder(
                             isSelected ? statusColor.opacity(0.95) : Color.white.opacity(0.22),
                             lineWidth: isSelected ? 1.2 : 0.7
                         )
                 )
             }
+            .fixedSize(horizontal: true, vertical: false)
             .frame(height: Self.totalHeight, alignment: .top)
             .contentShape(Rectangle())
             .scaleEffect(isSelected ? 1.08 : 1.0, anchor: Self.dotAnchor)
             .animation(.spring(response: 0.28, dampingFraction: 0.75), value: isSelected)
         }
         .buttonStyle(.plain)
-        .onAppear {
-            isBreathing = true
+        .accessibilityLabel(server.name)
+        .accessibilityValue(probeState.badgeText)
+        .onChange(of: reduceMotion, initial: true) { _, reduced in
+            isBreathing = !reduced
         }
     }
 }

@@ -1,385 +1,297 @@
 import SwiftUI
 
+/// The map and the drawer use the same resting heights. Only the drawer follows a drag.
+struct DrawerLayout {
+    let height: CGFloat
+    let bottom: CGFloat
+    let largeText: Bool
+    let serverCount: Int
+
+    var header: CGFloat { largeText ? 92 : 80 }
+    var row: CGFloat { largeText ? 98 : 74 }
+    var previewRows: CGFloat { height < 660 || largeText || serverCount == 1 ? 1 : 2 }
+    var expanded: CGFloat { max(preview + 72, min(height - (largeText ? 155 : 105), 640)) }
+    var preview: CGFloat { header + previewRows * row + bottom }
+    var compact: CGFloat { header + bottom }
+
+    func target(from current: OrbitViewModel.DrawerPosition, travel: CGFloat) -> OrbitViewModel.DrawerPosition {
+        guard abs(travel) > 48 else { return current }
+        let next = current.rawValue + (travel < 0 ? 1 : -1)
+        return OrbitViewModel.DrawerPosition(rawValue: next) ?? current
+    }
+
+    func height(at position: OrbitViewModel.DrawerPosition) -> CGFloat {
+        switch position {
+        case .compact: return compact
+        case .preview: return preview
+        case .expanded: return expanded
+        }
+    }
+}
+
 struct ServerDrawerView: View {
     @ObservedObject var viewModel: OrbitViewModel
     @EnvironmentObject private var languageManager: LanguageManager
-    let containerHeight: CGFloat
-    let bottomSafeArea: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let layout: DrawerLayout
     let onAddServer: () -> Void
 
-    @State private var dragTranslation: CGFloat = 0
+    @GestureState private var translation: CGFloat = 0
+    @State private var confirmClear = false
 
-    private var effectiveBottomInset: CGFloat {
-        max(bottomSafeArea, 16)
+    private var expanded: Bool { viewModel.drawerPosition == .expanded }
+    private var height: CGFloat {
+        min(layout.expanded, max(layout.compact, layout.height(at: viewModel.drawerPosition) - translation))
     }
 
-    private var collapsedHeight: CGFloat {
-        66 + effectiveBottomInset
+    private func move(to position: OrbitViewModel.DrawerPosition) {
+        if position != viewModel.drawerPosition { HapticService.impact(.soft) }
+        viewModel.drawerPosition = position
     }
 
-    private var expandedHeight: CGFloat {
-        min(max(containerHeight * 0.58, 380), 580)
-    }
-
-    private var currentHeight: CGFloat {
-        let base = viewModel.isDrawerExpanded ? expandedHeight : collapsedHeight
-        let proposed = base - dragTranslation
-        return min(max(proposed, collapsedHeight - 12), expandedHeight + 24)
-    }
-
-    private var drawerHeaderGesture: some Gesture {
+    private var drag: some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            .onChanged { value in
-                dragTranslation = value.translation.height
-            }
+            .updating($translation) { value, state, _ in state = value.translation.height }
             .onEnded { value in
-                let threshold: CGFloat = 45
-                let predicted = value.predictedEndTranslation.height
-                let shouldExpand: Bool
-
-                if viewModel.isDrawerExpanded {
-                    shouldExpand = !(value.translation.height > threshold || predicted > 120)
-                } else {
-                    shouldExpand = value.translation.height < -threshold || predicted < -120
-                }
-
-                if shouldExpand != viewModel.isDrawerExpanded {
-                    HapticService.impact(.soft)
-                }
-                withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
-                    viewModel.isDrawerExpanded = shouldExpand
-                    dragTranslation = 0
-                }
+                move(to: layout.target(from: viewModel.drawerPosition, travel: value.predictedEndTranslation.height))
             }
     }
 
     var body: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32)
         VStack(spacing: 0) {
-            // 抓手与标题头部区域（支持点击切换或上下拖拽）
-            VStack(spacing: 10) {
-                Capsule()
-                    .fill(Color.white.opacity(0.34))
-                    .frame(width: 40, height: 4.5)
-                    .padding(.top, 10)
-
-                HStack(spacing: 10) {
-                    Image(systemName: "server.rack")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.22, green: 0.74, blue: 0.97))
-
-                    Text(L10n.tr("drawer.title"))
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.white)
-
-                    Text("\(viewModel.filteredServers.count)")
-                        .font(.system(size: 12, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color(red: 0.22, green: 0.74, blue: 0.97))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(Color(red: 0.22, green: 0.74, blue: 0.97).opacity(0.16), in: Capsule())
-
-                    if let filter = viewModel.selectedProviderFilter {
-                        ProviderBadgeView(provider: filter, compact: true)
-                    }
-
-                    Spacer()
-
-                    HStack(spacing: 4) {
-                        Text(viewModel.isDrawerExpanded ? L10n.tr("drawer.collapse") : L10n.tr("drawer.expand"))
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.65))
-                        Image(systemName: viewModel.isDrawerExpanded ? "chevron.down" : "chevron.up")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.65))
-                    }
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(Color.white.opacity(0.08), in: Capsule())
+            header
+            if height > layout.compact {
+                if expanded {
+                    filters
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
-            }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                HapticService.impact(.soft)
-                withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
-                    viewModel.isDrawerExpanded.toggle()
-                }
-            }
-            .gesture(drawerHeaderGesture)
-
-            // 展开内容区域
-            if viewModel.isDrawerExpanded || dragTranslation < -20 {
-                Divider()
-                    .overlay(Color.white.opacity(0.10))
-
-                // 云厂商筛选条
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        FilterChipButton(
-                            title: L10n.tr("common.all"),
-                            count: viewModel.totalCount,
-                            isSelected: viewModel.selectedProviderFilter == nil,
-                            tint: Color(red: 0.22, green: 0.74, blue: 0.97)
-                        ) {
-                            HapticService.selection()
-                            viewModel.selectedProviderFilter = nil
-                        }
-
-                        ForEach(CloudProvider.allCases) { provider in
-                            FilterChipButton(
-                                title: provider.displayName,
-                                count: viewModel.count(for: provider),
-                                isSelected: viewModel.selectedProviderFilter == provider,
-                                tint: provider.tintColor
-                            ) {
-                                HapticService.selection()
-                                viewModel.selectedProviderFilter = provider
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                }
-
-                // 示例数据快捷清理提示条
-                if viewModel.hasSampleServers {
-                    HStack(spacing: 8) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color(red: 0.22, green: 0.74, blue: 0.97))
-
-                        Text(L10n.tr("drawer.sample_banner", viewModel.sampleServerCount))
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.76))
-
-                        Spacer()
-
-                        Button(L10n.tr("drawer.clear_sample")) {
-                            viewModel.clearSampleServers()
-                        }
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.22, green: 0.74, blue: 0.97))
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
-                }
-
-                // 服务器列表
                 if viewModel.filteredServers.isEmpty {
-                    emptyStateView
+                    emptyState
                 } else {
-                    ScrollView {
-                        LazyVStack(spacing: 10) {
-                            ForEach(viewModel.filteredServers) { server in
-                                ServerRowCard(
-                                    server: server,
-                                    probeState: viewModel.probeState(for: server.id),
-                                    isSelected: viewModel.selectedServerID == server.id
-                                ) {
-                                    viewModel.focusOnServer(server, openDetail: true)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.top, 2)
-                        .padding(.bottom, effectiveBottomInset + 14)
+                    serverList
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, layout.bottom)
+        .frame(height: height, alignment: .top)
+        .background(OrbitStyle.ink.opacity(0.82))
+        .background(.ultraThinMaterial)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(OrbitStyle.line, lineWidth: 1))
+        .shadow(color: .black.opacity(0.38), radius: 22, y: -5)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.32), value: viewModel.drawerPosition)
+        .alert(L10n.tr("settings.confirm_clear_sample_title"), isPresented: $confirmClear) {
+            Button(L10n.tr("common.cancel"), role: .cancel) {}
+            Button(L10n.tr("common.clear"), role: .destructive) { viewModel.clearSampleServers() }
+        } message: {
+            Text(L10n.tr("settings.confirm_clear_sample_msg"))
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 6) {
+            Capsule()
+                .fill(.white.opacity(0.26))
+                .frame(width: 38, height: 4)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle().inset(by: -10))
+                .onTapGesture { move(to: expanded ? .preview : .expanded) }
+                .accessibilityHidden(true)
+            HStack(spacing: 10) {
+                Button {
+                    move(to: expanded ? .preview : .expanded)
+                } label: {
+                    HStack(spacing: 7) {
+                        Text(L10n.tr("drawer.title"))
+                            .font(.system(.title3, design: .rounded, weight: .bold))
+                        Text(viewModel.filteredServers.count, format: .number)
+                            .font(.subheadline.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(OrbitStyle.muted)
+                        Image(systemName: expanded ? "chevron.down" : "chevron.up")
+                            .font(.caption2.bold())
+                            .foregroundStyle(OrbitStyle.muted)
+                        Spacer(minLength: 0)
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(L10n.tr(expanded ? "drawer.collapse" : "drawer.expand"))
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: move(to: .expanded)
+                    case .decrement: move(to: .compact)
+                    @unknown default: break
                     }
                 }
-            }
-        }
-        .frame(height: currentHeight, alignment: .top)
-        .frame(maxWidth: .infinity)
-        .background(.ultraThinMaterial, in: UnevenRoundedRectangle(
-            topLeadingRadius: 26,
-            bottomLeadingRadius: 0,
-            bottomTrailingRadius: 0,
-            topTrailingRadius: 26,
-            style: .continuous
-        ))
-        .background(
-            Color(red: 0.04, green: 0.07, blue: 0.12).opacity(0.68),
-            in: UnevenRoundedRectangle(
-                topLeadingRadius: 26,
-                bottomLeadingRadius: 0,
-                bottomTrailingRadius: 0,
-                topTrailingRadius: 26,
-                style: .continuous
-            )
-        )
-        .overlay(alignment: .top) {
-            UnevenRoundedRectangle(
-                topLeadingRadius: 26,
-                bottomLeadingRadius: 0,
-                bottomTrailingRadius: 0,
-                topTrailingRadius: 26,
-                style: .continuous
-            )
-            .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.9)
-        }
-        .shadow(color: .black.opacity(0.5), radius: 22, y: -6)
-    }
-
-    private var emptyStateView: some View {
-        VStack(spacing: 10) {
-            Spacer()
-            Image(systemName: viewModel.selectedProviderFilter == nil ? "globe.badge.chevron.backward" : "line.3.horizontal.decrease.circle")
-                .font(.system(size: 28))
-                .foregroundStyle(.white.opacity(0.45))
-
-            Text(viewModel.selectedProviderFilter == nil ? L10n.tr("drawer.empty_all") : L10n.tr("drawer.empty_filtered"))
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.8))
-
-            if viewModel.selectedProviderFilter != nil {
-                Button(L10n.tr("drawer.view_all")) {
-                    viewModel.selectedProviderFilter = nil
+                Button { viewModel.probeAllServers() } label: {
+                    HStack(spacing: 6) {
+                        if viewModel.isProbingAll {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "waveform.path.ecg")
+                        }
+                        if !layout.largeText {
+                            Text(L10n.tr(viewModel.isProbingAll ? "probe.probing" : "drawer.probe"))
+                                .lineLimit(1)
+                        }
+                    }
                 }
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color(red: 0.22, green: 0.74, blue: 0.97))
-            } else {
-                Button(L10n.tr("drawer.add_first"), action: onAddServer)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.04, green: 0.07, blue: 0.12))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color(red: 0.22, green: 0.74, blue: 0.97), in: Capsule())
+                .buttonStyle(OrbitButtonStyle(primary: false, compact: true))
+                .disabled(viewModel.isProbingAll || viewModel.totalCount == 0)
+                .accessibilityLabel(L10n.tr("hud.a11y.probe_all"))
+                OrbitIconButton(icon: "plus", label: L10n.tr("hud.a11y.add"), highlighted: true, action: onAddServer)
             }
-            Spacer()
         }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, 16)
+        .padding(.horizontal, 20)
+        .frame(height: layout.header)
+        .contentShape(Rectangle())
+        .simultaneousGesture(drag)
     }
-}
 
-private struct FilterChipButton: View {
-    let title: String
-    let count: Int
-    let isSelected: Bool
-    let tint: Color
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                Text("\(count)")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .opacity(0.85)
+    private var filters: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                filterButton(nil)
+                ForEach(CloudProvider.allCases) { filterButton($0) }
             }
-            .foregroundStyle(isSelected ? Color(red: 0.04, green: 0.07, blue: 0.12) : .white.opacity(0.82))
-            .padding(.horizontal, 11)
-            .padding(.vertical, 6)
-            .background(
-                Capsule()
-                    .fill(isSelected ? tint : Color.white.opacity(0.09))
-            )
-            .overlay(
-                Capsule()
-                    .strokeBorder(isSelected ? tint : Color.white.opacity(0.14), lineWidth: 0.8)
-            )
+            .padding(.horizontal, 20)
+        }
+        .padding(.bottom, 6)
+    }
+
+    private func filterButton(_ provider: CloudProvider?) -> some View {
+        let selected = viewModel.selectedProviderFilter == provider
+        return Button {
+            HapticService.selection()
+            viewModel.selectedProviderFilter = provider
+        } label: {
+            HStack(spacing: 6) {
+                Text(provider?.displayName ?? L10n.tr("common.all"))
+                Text(provider.map { viewModel.count(for: $0) } ?? viewModel.totalCount, format: .number)
+                    .monospacedDigit().opacity(0.76)
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(selected ? OrbitStyle.ink : .white)
+            .padding(.horizontal, 13)
+            .frame(minHeight: 34)
+            .background(selected ? Color.accentColor : .white.opacity(0.08), in: Capsule())
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var serverList: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(viewModel.filteredServers) { server in
+                    Button {
+                        viewModel.focusOnServer(server)
+                    } label: {
+                        ServerRow(server: server, state: viewModel.probeState(for: server.id), expanded: expanded)
+                            .frame(minHeight: layout.row)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .overlay(alignment: .top) {
+                        Divider().padding(.leading, 54)
+                    }
+                }
+                if expanded && viewModel.hasSampleServers {
+                    HStack {
+                        Text(L10n.tr("drawer.sample_banner", viewModel.sampleServerCount))
+                            .foregroundStyle(OrbitStyle.muted)
+                        Spacer()
+                        Button(L10n.tr("drawer.clear_sample")) { confirmClear = true }
+                            .frame(minHeight: 44)
+                    }
+                    .font(.footnote.weight(.medium))
+                    .padding(.top, 10)
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+        .clipped()
+        .id(viewModel.selectedProviderFilter)
+    }
+
+    private var emptyState: some View {
+        let filtered = viewModel.selectedProviderFilter != nil
+        return VStack(spacing: 4) {
+            Text(L10n.tr(filtered ? "drawer.empty_filtered" : "drawer.empty_all"))
+                .foregroundStyle(OrbitStyle.muted)
+                .font(.subheadline)
+            Button(L10n.tr(filtered ? "drawer.view_all" : "drawer.add_first")) {
+                if filtered { viewModel.selectedProviderFilter = nil } else { onAddServer() }
+            }
+            .font(.subheadline.bold())
+            .frame(minHeight: 44)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-private struct ServerRowCard: View {
+private struct ServerRow: View {
     let server: ServerNode
-    let probeState: ProbeState
-    let isSelected: Bool
-    let onTap: () -> Void
+    let state: ProbeState
+    let expanded: Bool
 
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 12) {
-                // 状态指示点
-                ZStack {
-                    Circle()
-                        .fill(probeState.statusColor.opacity(0.22))
-                        .frame(width: 22, height: 22)
-                    Circle()
-                        .fill(probeState.statusColor)
-                        .frame(width: 9, height: 9)
+        HStack(spacing: 12) {
+            ProviderIcon(provider: server.provider)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 5) {
+                    Text(server.name)
+                        .font(.body.weight(.semibold))
+                        .lineLimit(expanded ? 2 : 1)
+                    if server.isSample && expanded {
+                        Text(L10n.tr("common.sample"))
+                            .font(.caption2)
+                            .foregroundStyle(OrbitStyle.muted)
+                    }
                 }
-
-                // 节点信息
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text(server.name)
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-
-                        ProviderBadgeView(provider: server.provider, compact: true)
-
-                        if server.isSample {
-                            Text(L10n.tr("common.sample"))
-                                .font(.system(size: 9, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.7))
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(Color.white.opacity(0.12), in: Capsule())
-                        }
-                    }
-
-                    HStack(spacing: 6) {
-                        Text(server.localizedRegionName)
-                            .lineLimit(1)
-                        Text("·")
-                        Text(server.endpointDisplay)
-                            .font(.system(size: 11, design: .monospaced))
-                            .lineLimit(1)
-                    }
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.62))
-                }
-
-                Spacer(minLength: 6)
-
-                // 延迟与账单/到期提示
-                VStack(alignment: .trailing, spacing: 4) {
-                    HStack(spacing: 4) {
-                        if probeState.isProbing {
-                            ProgressView()
-                                .scaleEffect(0.65)
-                                .tint(probeState.statusColor)
-                        }
-                        Text(probeState.badgeText)
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(probeState.statusColor)
-                    }
-
-                    HStack(spacing: 5) {
-                        if server.isRenewalExpiringSoon() {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 10))
-                                .foregroundStyle(Color(red: 0.98, green: 0.68, blue: 0.18))
-                        }
-                        Text(server.formattedPrice)
-                            .font(.system(size: 11, weight: .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.68))
-                    }
+                Text(server.endpointDisplay)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(OrbitStyle.muted)
+                    .lineLimit(expanded ? nil : 1)
+                if expanded {
+                    Text(server.localizedRegionName)
+                        .font(.caption)
+                        .foregroundStyle(OrbitStyle.muted)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 11)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(isSelected ? Color(red: 0.22, green: 0.74, blue: 0.97).opacity(0.15) : Color.white.opacity(0.06))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(
-                        isSelected ? Color(red: 0.22, green: 0.74, blue: 0.97).opacity(0.65) : Color.white.opacity(0.10),
-                        lineWidth: 0.9
-                    )
-            )
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 5) {
+                HStack(spacing: 6) {
+                    if state.isProbing {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Circle().fill(state.statusColor).frame(width: 7, height: 7)
+                    }
+                    Text(state.badgeText)
+                        .font(.footnote.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(state.statusColor)
+                }
+                HStack(spacing: 4) {
+                    if server.isRenewalExpiringSoon() {
+                        Image(systemName: "calendar.badge.exclamationmark")
+                            .foregroundStyle(OrbitStyle.warning)
+                            .accessibilityLabel(server.renewalCountdownText() ?? "")
+                    }
+                    Text(server.formattedPrice)
+                        .monospacedDigit()
+                        .foregroundStyle(OrbitStyle.muted)
+                }
+                .font(.caption)
+            }
+            .layoutPriority(1)
         }
-        .buttonStyle(.plain)
+        .padding(.vertical, expanded ? 14 : 8)
+        .accessibilityElement(children: .combine)
     }
 }

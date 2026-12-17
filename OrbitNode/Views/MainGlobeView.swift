@@ -7,9 +7,12 @@ struct MainGlobeView: View {
     @EnvironmentObject private var languageManager: LanguageManager
     @Environment(\.scenePhase) private var scenePhase
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isShowingAddSheet = false
     @State private var isShowingBillingSheet = false
     @State private var isShowingSettingsSheet = false
+    @State private var isShowingUserLocationSheet = false
+    @State private var isShowingLocationModeDialog = false
 
     private var selectedServerBinding: Binding<ServerNode?> {
         Binding(
@@ -22,123 +25,74 @@ struct MainGlobeView: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let layout = DrawerLayout(
+                height: geometry.size.height + geometry.safeAreaInsets.bottom,
+                bottom: max(geometry.safeAreaInsets.bottom, 12),
+                largeText: typeSize >= .xxLarge,
+                serverCount: viewModel.filteredServers.count
+            )
+            let restingHeight = viewModel.drawerPosition == .compact ? layout.compact : layout.preview
+            let hasBottomSheet = viewModel.selectedServerID != nil || isShowingUserLocationSheet
+            let mapInset = hasBottomSheet ? layout.height * 0.49 : restingHeight
             ZStack {
-                // 底层：3D 卫星地球视图
-                Map(position: $viewModel.cameraPosition, interactionModes: .all) {
-                    ForEach(viewModel.filteredServers) { server in
-                        Annotation(
-                            "",
-                            coordinate: server.coordinate,
-                            anchor: ServerAnnotationView.dotAnchor
-                        ) {
-                            ServerAnnotationView(
-                                server: server,
-                                probeState: viewModel.probeState(for: server.id),
-                                isSelected: viewModel.selectedServerID == server.id
-                            ) {
-                                viewModel.focusOnServer(server, openDetail: true)
-                            }
-                        }
+                OrbitStyle.ink.ignoresSafeArea()
+                // Resize the actual map viewport as well as its attribution inset.
+                // A safe-area inset alone can leave the globe centred behind the drawer.
+                let overlap = min(mapInset - geometry.safeAreaInsets.bottom, 72)
+                globe
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        Color.clear.frame(height: overlap).allowsHitTesting(false)
                     }
-                }
-                .mapStyle(.imagery(elevation: .realistic))
-                .mapControls { }
-                .onMapCameraChange(frequency: .continuous) { context in
-                    viewModel.recordObservedCamera(context.camera)
-                }
-                .ignoresSafeArea()
+                    .padding(.bottom, max(0, mapInset - overlap - geometry.safeAreaInsets.bottom))
+                    .ignoresSafeArea(edges: .top)
 
-                // 顶部 HUD 与右侧快捷控制
                 VStack(spacing: 10) {
                     TopStatusBarView(
                         onlineCount: viewModel.onlineCount,
                         totalCount: viewModel.totalCount,
                         expiringSoonCount: viewModel.expiringSoonCount,
                         isProbingAll: viewModel.isProbingAll,
-                        onProbeAll: { viewModel.probeAllServers() },
                         onOpenBilling: {
                             HapticService.impact(.light)
                             isShowingBillingSheet = true
-                        },
-                        onAddServer: {
-                            HapticService.impact(.light)
-                            isShowingAddSheet = true
                         },
                         onOpenSettings: {
                             HapticService.impact(.light)
                             isShowingSettingsSheet = true
                         }
                     )
-                    .padding(.horizontal, 14)
-
-                    // 当前厂商筛选提示胶囊 + 复位全球视角按钮
-                    HStack(alignment: .top) {
-                        if let activeFilter = viewModel.selectedProviderFilter {
-                            Button {
-                                HapticService.selection()
-                                viewModel.selectedProviderFilter = nil
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Text(L10n.tr("hud.filter_prefix", activeFilter.displayName))
-                                        .font(.system(size: 12, weight: .semibold))
-                                    Image(systemName: "xmark.circle.fill")
-                                        .font(.system(size: 12))
-                                }
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 11)
-                                .padding(.vertical, 6)
-                                .background(.ultraThinMaterial, in: Capsule())
-                                .overlay(
-                                    Capsule()
-                                        .strokeBorder(activeFilter.tintColor.opacity(0.65), lineWidth: 0.9)
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-
-                        Spacer()
-
-                        Button {
-                            let aspect = Double(geometry.size.width / max(geometry.size.height, 1))
-                            viewModel.resetGlobeCamera(viewportAspectRatio: aspect)
-                        } label: {
-                            Image(systemName: "globe")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 40, height: 40)
-                                .background(.ultraThinMaterial, in: Circle())
-                                .background(Color.black.opacity(0.32), in: Circle())
-                                .overlay(
-                                    Circle()
-                                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.85)
-                                )
-                                .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
-                        }
-                        .accessibilityLabel(L10n.tr("hud.a11y.reset_globe"))
+                    .padding(.horizontal, 20)
+                    .padding(.top, 9)
+                    .background(alignment: .top) {
+                        LinearGradient(colors: [OrbitStyle.ink.opacity(0.96), OrbitStyle.ink.opacity(0.72), .clear],
+                                       startPoint: .top, endPoint: .bottom)
+                            .padding(.top, -geometry.safeAreaInsets.top)
+                            .padding(.bottom, -55)
+                            .allowsHitTesting(false)
                     }
-                    .padding(.horizontal, 16)
-
-                    // 顶部浮动 Toast（未打开 Sheet 时显示）
+                    if viewModel.drawerPosition != .expanded && viewModel.selectedServerID == nil && !isShowingUserLocationSheet {
+                        mapActions {
+                            let aspect = geometry.size.width / max(layout.height - restingHeight, 1)
+                            viewModel.resetGlobeCamera(viewportAspectRatio: Double(aspect))
+                        }
+                    }
                     if let toast = viewModel.toastItem,
                        viewModel.selectedServerID == nil,
-                       !isShowingBillingSheet,
-                       !isShowingSettingsSheet {
+                       !isShowingUserLocationSheet,
+                       !isShowingBillingSheet, !isShowingSettingsSheet {
                         ToastBannerView(item: toast)
-                            .padding(.horizontal, 20)
+                            .padding(.horizontal, 18)
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
-
                     Spacer()
                 }
-                .padding(.top, 8)
+                .zIndex(1)
 
-                // 底部可拉起服务器列表抽屉
-                VStack {
-                    Spacer()
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
                     ServerDrawerView(
                         viewModel: viewModel,
-                        containerHeight: geometry.size.height,
-                        bottomSafeArea: geometry.safeAreaInsets.bottom,
+                        layout: layout,
                         onAddServer: {
                             HapticService.impact(.light)
                             isShowingAddSheet = true
@@ -172,7 +126,7 @@ struct MainGlobeView: View {
                 }
             )
         }
-        // 云账单看板（DigitalOcean + GCP）
+        // 多云账单看板
         .sheet(isPresented: $isShowingBillingSheet) {
             BillingDashboardSheet(
                 orbitViewModel: viewModel,
@@ -182,6 +136,139 @@ struct MainGlobeView: View {
         // 设置与 JSON 导入导出
         .sheet(isPresented: $isShowingSettingsSheet) {
             SettingsSheet(viewModel: viewModel, billingViewModel: billingViewModel)
+        }
+        // 用户自身位置面板
+        .sheet(isPresented: $isShowingUserLocationSheet) {
+            UserLocationSheet(viewModel: viewModel)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationCornerRadius(28)
+                .presentationBackground(.ultraThinMaterial)
+        }
+        .confirmationDialog(
+            L10n.tr("location.dialog.title"),
+            isPresented: $isShowingLocationModeDialog,
+            titleVisibility: .visible
+        ) {
+            Button(L10n.tr("location.dialog.use_gps")) {
+                viewModel.setUserLocationMode(.deviceGPS, focusOnGlobe: true)
+            }
+            Button(L10n.tr("location.dialog.use_ip")) {
+                viewModel.setUserLocationMode(.localIP, focusOnGlobe: true)
+            }
+            Button(L10n.tr("common.cancel"), role: .cancel) {}
+        } message: {
+            Text(L10n.tr("location.dialog.message"))
+        }
+        .task {
+            // 错开冷启动开屏动画窗口，避免定位刷新在 3D 地球首帧渲染时抢占主线程
+            try? await Task.sleep(for: .milliseconds(950))
+            guard !Task.isCancelled else { return }
+            await viewModel.refreshUserLocationIfNeeded()
+        }
+    }
+
+    private func handleLocationButtonTap() {
+        HapticService.impact(.light)
+        if viewModel.userLocationMode == .off {
+            isShowingLocationModeDialog = true
+        } else if viewModel.userLocation != nil {
+            viewModel.focusOnUserLocation()
+            isShowingUserLocationSheet = true
+        } else {
+            isShowingUserLocationSheet = true
+            Task { await viewModel.refreshUserLocation(focusOnGlobe: true) }
+        }
+    }
+
+    private func mapActions(onReset: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            if let filter = viewModel.selectedProviderFilter {
+                Button {
+                    HapticService.selection()
+                    viewModel.selectedProviderFilter = nil
+                } label: {
+                    HStack {
+                        Text(L10n.tr("hud.filter_prefix", filter.displayName))
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(OrbitStyle.ink.opacity(0.65), in: Capsule())
+                    .background(.ultraThinMaterial, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+            Button(action: handleLocationButtonTap) {
+                Group {
+                    if viewModel.isLocatingUser {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(UserLocationAnnotationView.beaconBlue)
+                    } else {
+                        let isActive = viewModel.userLocationMode != .off && viewModel.userLocation != nil
+                        Image(systemName: isActive ? "location.fill" : "location")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(isActive ? UserLocationAnnotationView.beaconBlue : .white)
+                    }
+                }
+                .frame(width: 44, height: 44)
+                .background(OrbitStyle.panel.opacity(0.62), in: Circle())
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(
+                    Circle().strokeBorder(
+                        viewModel.userLocationMode != .off
+                            ? UserLocationAnnotationView.beaconBlue.opacity(0.55)
+                            : OrbitStyle.line
+                    )
+                )
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.tr("location.a11y.globe_button"))
+
+            OrbitIconButton(icon: "globe", label: L10n.tr("hud.a11y.reset_globe"), action: onReset)
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private var globe: some View {
+        Map(position: $viewModel.cameraPosition, interactionModes: .all) {
+            if let userLoc = viewModel.userLocation, viewModel.userLocationMode != .off {
+                Annotation(
+                    "",
+                    coordinate: userLoc.coordinate,
+                    anchor: UserLocationAnnotationView.dotAnchor
+                ) {
+                    UserLocationAnnotationView(snapshot: userLoc) {
+                        viewModel.focusOnUserLocation()
+                        isShowingUserLocationSheet = true
+                    }
+                }
+            }
+            ForEach(viewModel.filteredServers) { server in
+                Annotation(
+                    "",
+                    coordinate: server.coordinate,
+                    anchor: ServerAnnotationView.dotAnchor
+                ) {
+                    ServerAnnotationView(
+                        server: server,
+                        probeState: viewModel.probeState(for: server.id),
+                        isSelected: viewModel.selectedServerID == server.id
+                    ) {
+                        viewModel.focusOnServer(server, openDetail: true)
+                    }
+                }
+            }
+        }
+        .mapStyle(.imagery(elevation: .realistic))
+        .mapControls { }
+        .onMapCameraChange(frequency: .continuous) { context in
+            viewModel.recordObservedCamera(context.camera)
         }
     }
 }

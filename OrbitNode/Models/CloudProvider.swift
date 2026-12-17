@@ -3,6 +3,7 @@ import SwiftUI
 enum CloudProvider: String, CaseIterable, Codable, Identifiable, Sendable {
     case aws = "AWS"
     case gcp = "GCP"
+    case azure = "Azure"
     case aliyun = "阿里云"
     case digitalOcean = "DigitalOcean"
     case vultr = "Vultr"
@@ -10,7 +11,7 @@ enum CloudProvider: String, CaseIterable, Codable, Identifiable, Sendable {
 
     /// 默认一等内置云厂商排序（大型公有云在前，独立 VPS 厂商在后）
     static let integratedProviders: [CloudProvider] = [
-        .aws, .gcp, .aliyun, .digitalOcean, .vultr
+        .aws, .gcp, .azure, .aliyun, .digitalOcean, .vultr
     ]
 
     var id: String { rawValue }
@@ -18,6 +19,7 @@ enum CloudProvider: String, CaseIterable, Codable, Identifiable, Sendable {
     var displayName: String {
         switch self {
         case .gcp: return "GCP"
+        case .azure: return "Azure"
         case .digitalOcean: return "DigitalOcean"
         case .aws: return "AWS"
         case .vultr: return "Vultr"
@@ -29,6 +31,7 @@ enum CloudProvider: String, CaseIterable, Codable, Identifiable, Sendable {
     var shortCode: String {
         switch self {
         case .gcp: return "GCP"
+        case .azure: return "Azure"
         case .digitalOcean: return "DO"
         case .aws: return "AWS"
         case .vultr: return "VULTR"
@@ -40,6 +43,7 @@ enum CloudProvider: String, CaseIterable, Codable, Identifiable, Sendable {
     var symbolName: String {
         switch self {
         case .gcp: return "cloud.fill"
+        case .azure: return "square.grid.2x2.fill"
         case .digitalOcean: return "drop.fill"
         case .aws: return "server.rack"
         case .vultr: return "bolt.horizontal.circle.fill"
@@ -50,11 +54,12 @@ enum CloudProvider: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var tintColor: Color {
         switch self {
-        case .gcp: return Color(red: 0.26, green: 0.56, blue: 0.98)
-        case .digitalOcean: return Color(red: 0.00, green: 0.50, blue: 1.00)
-        case .aws: return Color(red: 1.00, green: 0.62, blue: 0.08)
-        case .vultr: return Color(red: 0.25, green: 0.66, blue: 1.00)
-        case .aliyun: return Color(red: 1.00, green: 0.42, blue: 0.06)
+        case .gcp: return Color(red: 0.49, green: 0.70, blue: 1.00)
+        case .azure: return Color(red: 0.08, green: 0.65, blue: 1.00)
+        case .digitalOcean: return Color(red: 0.32, green: 0.80, blue: 1.00)
+        case .aws: return Color(red: 1.00, green: 0.74, blue: 0.31)
+        case .vultr: return Color(red: 0.54, green: 0.57, blue: 1.00)
+        case .aliyun: return Color(red: 1.00, green: 0.56, blue: 0.32)
         case .other: return Color(red: 0.66, green: 0.48, blue: 0.98)
         }
     }
@@ -65,6 +70,8 @@ enum CloudProvider: String, CaseIterable, Codable, Identifiable, Sendable {
         switch normalized {
         case "gcp", "google", "google cloud", "google cloud platform":
             return .gcp
+        case "azure", "microsoft azure", "ms azure", "azure global", "azure china", "azurecn", "21vianet", "世纪互联", "微软云", "微软":
+            return .azure
         case "digitalocean", "digital ocean", "do", "droplet":
             return .digitalOcean
         case "aws", "amazon", "amazon web services", "lightsail", "ec2":

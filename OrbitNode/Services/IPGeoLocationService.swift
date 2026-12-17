@@ -11,33 +11,32 @@ struct IPGeoLocationResult: Equatable, Sendable {
     let isp: String?
 
     var displayRegionName: String {
-        var parts: [String] = []
-        let cleanCity = city.trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleanRegion = region.trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleanCountry = Self.formatCountryDisplay(country)
+        let city = city.trimmingCharacters(in: .whitespacesAndNewlines)
+        let region = region.trimmingCharacters(in: .whitespacesAndNewlines)
+        let country = country.trimmingCharacters(in: .whitespacesAndNewlines)
+        let code = country.count == 2 ? country.uppercased() : nil
+        let countryName = code.flatMap { L10n.currentLanguage.effectiveLocale.localizedString(forRegionCode: $0) }
+            ?? RegionPreset.localizeRegionName(country)
 
-        if !cleanCity.isEmpty {
-            parts.append(cleanCity)
+        // 城市、州省通常是英文，国家可能是 ISO 代码。比较时同时识别英文和界面语言。
+        let englishName = code.flatMap { Locale(identifier: "en").localizedString(forRegionCode: $0) } ?? country
+        func matchesCountry(_ name: String) -> Bool {
+            !name.isEmpty && (name.caseInsensitiveCompare(englishName) == .orderedSame ||
+                             name.caseInsensitiveCompare(countryName) == .orderedSame)
         }
-        if !cleanRegion.isEmpty,
-           (cleanCity.isEmpty || !cleanRegion.localizedCaseInsensitiveContains(cleanCity)),
-           cleanRegion.caseInsensitiveCompare(cleanCountry) != .orderedSame {
-            parts.append(cleanRegion)
+
+        let cityIsCountry = matchesCountry(city)
+        var parts: [String] = []
+        if !city.isEmpty && !cityIsCountry { parts.append(city) }
+        // 只对城市国家合并包含城市名的区名，避免把 York, New York 误判为重复。
+        if !region.isEmpty, !matchesCountry(region),
+           region.caseInsensitiveCompare(city) != .orderedSame,
+           !(cityIsCountry && region.localizedCaseInsensitiveContains(city)) {
+            parts.append(region)
         }
-        if !cleanCountry.isEmpty,
-           !parts.contains(where: { $0.caseInsensitiveCompare(cleanCountry) == .orderedSame }) {
-            parts.append(cleanCountry)
-        }
+        if !countryName.isEmpty { parts.append(countryName) }
 
         return parts.isEmpty ? L10n.tr("geo.fallback_name") : parts.joined(separator: ", ")
-    }
-
-    private static func formatCountryDisplay(_ raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count == 2, trimmed == trimmed.uppercased() else {
-            return trimmed
-        }
-        return L10n.currentLanguage.effectiveLocale.localizedString(forRegionCode: trimmed) ?? trimmed
     }
 }
 
@@ -63,6 +62,15 @@ enum IPGeoLocationError: LocalizedError, Equatable {
 
 protocol IPGeoLocating: Sendable {
     func locate(hostOrIP: String) async throws -> IPGeoLocationResult
+    func locateCurrentDeviceIP() async throws -> IPGeoLocationResult
+}
+
+extension IPGeoLocating {
+    func locateCurrentDeviceIP() async throws -> IPGeoLocationResult {
+        throw IPGeoLocationError.lookupFailed(
+            L10n.isEnglish ? "Local IP geolocation is unavailable" : "本机 IP 定位暂不可用"
+        )
+    }
 }
 
 struct IPGeoLocationService: IPGeoLocating, Sendable {
@@ -91,7 +99,8 @@ struct IPGeoLocationService: IPGeoLocating, Sendable {
 
         var lastError = L10n.isEnglish ? "All geolocation services are temporarily unavailable" : "所有定位服务暂时不可用"
 
-        // 1. 优先：ipinfo.io（HTTPS，支持 RFC 8805 云厂商官方 Geofeed，GCP/AWS/DO 机房准确度最高）
+        // 按固定优先级串行查询，命中有效坐标即停止。
+        // 1. ipinfo.io
         if let result = await tryQuery(
             urlString: "https://ipinfo.io/\(targetIP)/json",
             parser: { try Self.parseIPInfoResponse($0, fallbackIP: targetIP) },
@@ -100,7 +109,7 @@ struct IPGeoLocationService: IPGeoLocating, Sendable {
             return result
         }
 
-        // 2. 备用源：ipapi.is（HTTPS，同样解析 RFC 8805 云 Geofeed，免 Key）
+        // 2. api.ipapi.is
         if let result = await tryQuery(
             urlString: "https://api.ipapi.is/?q=\(targetIP)",
             parser: { try Self.parseIPAPIIsResponse($0, fallbackIP: targetIP) },
@@ -130,13 +139,56 @@ struct IPGeoLocationService: IPGeoLocating, Sendable {
         throw IPGeoLocationError.lookupFailed(lastError)
     }
 
+    /// 按与服务器定位相同的优先级查询本机当前公网 IP 的地理位置（免 Key，绕过本地 HTTP 缓存）
+    func locateCurrentDeviceIP() async throws -> IPGeoLocationResult {
+        var lastError = L10n.isEnglish ? "All geolocation services are temporarily unavailable" : "所有定位服务暂时不可用"
+
+        // 1. ipinfo.io
+        if let result = await tryQuery(
+            urlString: "https://ipinfo.io/json",
+            parser: { try Self.parseIPInfoResponse($0, fallbackIP: "") },
+            onError: { lastError = $0 }
+        ) {
+            return result
+        }
+
+        // 2. api.ipapi.is
+        if let result = await tryQuery(
+            urlString: "https://api.ipapi.is/",
+            parser: { try Self.parseIPAPIIsResponse($0, fallbackIP: "") },
+            onError: { lastError = $0 }
+        ) {
+            return result
+        }
+
+        // 3. ipwho.is
+        if let result = await tryQuery(
+            urlString: "https://ipwho.is/",
+            parser: { try Self.parseIPWhoisResponse($0, fallbackIP: "") },
+            onError: { lastError = $0 }
+        ) {
+            return result
+        }
+
+        // 4. geojs.io
+        if let result = await tryQuery(
+            urlString: "https://get.geojs.io/v1/ip/geo.json",
+            parser: { try Self.parseGeoJSResponse($0, fallbackIP: "") },
+            onError: { lastError = $0 }
+        ) {
+            return result
+        }
+
+        throw IPGeoLocationError.lookupFailed(lastError)
+    }
+
     private func tryQuery(
         urlString: String,
         parser: (Data) throws -> IPGeoLocationResult,
         onError: (String) -> Void
     ) async -> IPGeoLocationResult? {
         guard let url = URL(string: urlString) else { return nil }
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.httpMethod = "GET"
         request.timeoutInterval = 5.0
         request.setValue("OrbitNode/1.0", forHTTPHeaderField: "User-Agent")

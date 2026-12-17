@@ -33,6 +33,12 @@
 		8E04D0F52592131999EDD162 /* ServerDrawerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90C180141C995A24FFABDD2 /* ServerDrawerView.swift */; };
 		9205E9ECFF53B44A8F0948A0 /* CloudBillingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28C7373E38E8F997B5CE5FA8 /* CloudBillingViewModel.swift */; };
 		A9C9C2A1E00EE5F18622A735 /* BillingCycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 014FA3A01B784C70F6FE0D24 /* BillingCycle.swift */; };
+		BB2200080000000000000008 /* OrbitStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1656CF0BF80448D81B12230 /* OrbitStyle.swift */; };
+		BB2200090000000000000009 /* LaunchSplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100090000000000000009 /* LaunchSplashView.swift */; };
+		BB2200100000000000000010 /* UserLocationAnnotationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100100000000000000010 /* UserLocationAnnotationView.swift */; };
+		BB2200110000000000000011 /* UserLocationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100110000000000000011 /* UserLocationSheet.swift */; };
+		BB2200120000000000000012 /* UserLocationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100120000000000000012 /* UserLocationService.swift */; };
+		BB2200130000000000000013 /* AzureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100130000000000000013 /* AzureService.swift */; };
 		B0D94E3A3D278A76339BADBC /* ProviderBadgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A00C3D15EFA16381BB8FD37 /* ProviderBadgeView.swift */; };
 		BF8BCFDB3332043622F72AD3 /* MainGlobeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CB95EFA5C5AF1AFC7D0D7D6 /* MainGlobeView.swift */; };
 		C37B56F5F9AE98712350B001 /* RegionPreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBBE16A8A97B1823B5F1B300 /* RegionPreset.swift */; };
@@ -80,6 +86,12 @@
 		AA1100070000000000000007 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		AA1100080000000000000008 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = "en.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		4CB95EFA5C5AF1AFC7D0D7D6 /* MainGlobeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainGlobeView.swift; sourceTree = "<group>"; };
+		E1656CF0BF80448D81B12230 /* OrbitStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitStyle.swift; sourceTree = "<group>"; };
+		AA1100090000000000000009 /* LaunchSplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchSplashView.swift; sourceTree = "<group>"; };
+		AA1100100000000000000010 /* UserLocationAnnotationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserLocationAnnotationView.swift; sourceTree = "<group>"; };
+		AA1100110000000000000011 /* UserLocationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserLocationSheet.swift; sourceTree = "<group>"; };
+		AA1100120000000000000012 /* UserLocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserLocationService.swift; sourceTree = "<group>"; };
+		AA1100130000000000000013 /* AzureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AzureService.swift; sourceTree = "<group>"; };
 		5A00C3D15EFA16381BB8FD37 /* ProviderBadgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderBadgeView.swift; sourceTree = "<group>"; };
 		5B04B2273026590A440D27C9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		5F1DD9FEB64FD844FFF8CC72 /* CloudBilling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudBilling.swift; sourceTree = "<group>"; };
@@ -147,6 +159,9 @@
 		54FE5E34995DE10F87DF7B85 /* Components */ = {
 			isa = PBXGroup;
 			children = (
+				E1656CF0BF80448D81B12230 /* OrbitStyle.swift */,
+				AA1100090000000000000009 /* LaunchSplashView.swift */,
+				AA1100100000000000000010 /* UserLocationAnnotationView.swift */,
 				5A00C3D15EFA16381BB8FD37 /* ProviderBadgeView.swift */,
 				EE34243B3DDBB92AFE5C7745 /* ToastBannerView.swift */,
 				708138CA3E5EBD2FF8B798C0 /* ServerAnnotationView.swift */,
@@ -160,6 +175,7 @@
 			isa = PBXGroup;
 			children = (
 				4CB95EFA5C5AF1AFC7D0D7D6 /* MainGlobeView.swift */,
+				AA1100110000000000000011 /* UserLocationSheet.swift */,
 				36A0C90C9F34863CDBF0CDDF /* ServerDetailSheet.swift */,
 				0365F95F03F89B35FF54432D /* ServerEditorSheet.swift */,
 				00867A3291D75EBA289CDCB3 /* SettingsSheet.swift */,
@@ -184,7 +200,9 @@
 				AA1100020000000000000002 /* VultrService.swift */,
 				AA1100030000000000000003 /* AWSService.swift */,
 				AA1100040000000000000004 /* AliyunService.swift */,
+				AA1100130000000000000013 /* AzureService.swift */,
 				AA1100050000000000000005 /* IPGeoLocationService.swift */,
+				AA1100120000000000000012 /* UserLocationService.swift */,
 				AA1100060000000000000006 /* LocalizationService.swift */,
 			);
 			path = Services;
@@ -360,18 +378,24 @@
 				BB2200020000000000000002 /* VultrService.swift in Sources */,
 				BB2200030000000000000003 /* AWSService.swift in Sources */,
 				BB2200040000000000000004 /* AliyunService.swift in Sources */,
+				BB2200130000000000000013 /* AzureService.swift in Sources */,
 				BB2200050000000000000005 /* IPGeoLocationService.swift in Sources */,
+				BB2200120000000000000012 /* UserLocationService.swift in Sources */,
 				BB2200060000000000000006 /* LocalizationService.swift in Sources */,
 				E89CFA8D597E957F7077ED32 /* OrbitViewModel.swift in Sources */,
 				345FAA8FAE9F8E520A178F7C /* ServerFormViewModel.swift in Sources */,
 				9205E9ECFF53B44A8F0948A0 /* CloudBillingViewModel.swift in Sources */,
 				BF8BCFDB3332043622F72AD3 /* MainGlobeView.swift in Sources */,
+				BB2200110000000000000011 /* UserLocationSheet.swift in Sources */,
 				CAA7731CFB3136A7E1E7BED3 /* ServerDetailSheet.swift in Sources */,
 				2689137DA0E8909F26D7A771 /* ServerEditorSheet.swift in Sources */,
 				D305EA0A7A79FD5556C86A41 /* SettingsSheet.swift in Sources */,
 				10266AF711839E4ACCF63F7A /* BillingDashboardSheet.swift in Sources */,
 				29319D6FFE26A0176E00BB33 /* CloudCredentialsSheet.swift in Sources */,
 				F73A1A52F07342753BC8994F /* CloudAPIGuideSheet.swift in Sources */,
+				BB2200080000000000000008 /* OrbitStyle.swift in Sources */,
+				BB2200090000000000000009 /* LaunchSplashView.swift in Sources */,
+				BB2200100000000000000010 /* UserLocationAnnotationView.swift in Sources */,
 				B0D94E3A3D278A76339BADBC /* ProviderBadgeView.swift in Sources */,
 				181EF83425CD4A3BA4DF6704 /* ToastBannerView.swift in Sources */,
 				34D3342F3A5B81C740F58B14 /* ServerAnnotationView.swift in Sources */,
@@ -408,10 +432,10 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.OrbitNodeTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -427,13 +451,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = R7NJY8L84C;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = OrbitNode;
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "用于探测局域网或私有网络中的服务器连通性与 TCP 延迟";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "用于在 3D 地球仪上标记你当前所在位置（仅在启用 iPhone 定位时访问，也可改用本机公网 IP 定位）";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -444,7 +469,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yuanyang.OrbitNode;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -459,13 +484,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = R7NJY8L84C;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = OrbitNode;
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "用于探测局域网或私有网络中的服务器连通性与 TCP 延迟";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "用于在 3D 地球仪上标记你当前所在位置（仅在启用 iPhone 定位时访问，也可改用本机公网 IP 定位）";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -476,7 +502,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yuanyang.OrbitNode;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -609,10 +635,10 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.OrbitNodeTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;

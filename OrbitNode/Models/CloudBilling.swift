@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - 通用节点同步预览模型（支持全部 5 大一等厂商）
+// MARK: - 通用节点同步预览模型（支持全部 6 大一等厂商）
 
 struct CloudNodeSyncPreview: Equatable, Sendable {
     let provider: CloudProvider
@@ -213,6 +213,106 @@ struct AliyunBillingSummary: Equatable, Codable, Sendable {
     let monthTotalDiscount: Double
     let currency: String
     let items: [AliyunBillingLineItem]
+    let fetchedAt: Date
+}
+
+// MARK: - Microsoft Azure（国际版 Global & 中国版 世纪互联 21Vianet）凭据与账单模型
+
+enum AzureCloudEnvironment: String, CaseIterable, Codable, Identifiable, Sendable {
+    case global = "global"
+    case china = "china"
+
+    var id: String { rawValue }
+
+    var authorityHost: String {
+        switch self {
+        case .global: return "https://login.microsoftonline.com"
+        case .china: return "https://login.chinacloudapi.cn"
+        }
+    }
+
+    var managementBaseURL: String {
+        switch self {
+        case .global: return "https://management.azure.com"
+        case .china: return "https://management.chinacloudapi.cn"
+        }
+    }
+
+    var oauthScope: String {
+        "\(managementBaseURL)/.default"
+    }
+
+    var defaultCurrency: String {
+        switch self {
+        case .global: return "USD"
+        case .china: return "CNY"
+        }
+    }
+
+    var portalHost: String {
+        switch self {
+        case .global: return "portal.azure.com"
+        case .china: return "portal.azure.cn"
+        }
+    }
+
+    var displayName: String {
+        switch self {
+        case .global: return L10n.tr("azure.env.global")
+        case .china: return L10n.tr("azure.env.china")
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .global: return L10n.tr("azure.env.global_short")
+        case .china: return L10n.tr("azure.env.china_short")
+        }
+    }
+
+    var keychainAccount: String {
+        switch self {
+        case .global: return SecretAccount.azureGlobalCredentialsJSON
+        case .china: return SecretAccount.azureChinaCredentialsJSON
+        }
+    }
+}
+
+struct AzureCredentials: Codable, Equatable, Sendable {
+    let environment: AzureCloudEnvironment
+    let tenantId: String
+    let clientId: String
+    let clientSecret: String
+    let subscriptionIdsCSV: String
+
+    var subscriptionIds: [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for raw in subscriptionIdsCSV.components(separatedBy: CharacterSet(charactersIn: ",;\n ")) {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            let key = trimmed.lowercased()
+            if seen.insert(key).inserted {
+                result.append(trimmed)
+            }
+        }
+        return result
+    }
+}
+
+struct AzureBillingLineItem: Identifiable, Equatable, Codable, Sendable {
+    let id: String
+    let serviceName: String
+    let amount: Double
+    let currency: String
+}
+
+struct AzureBillingSummary: Equatable, Codable, Sendable {
+    let environment: AzureCloudEnvironment
+    let subscriptionCount: Int
+    let totalCost: Double
+    let currency: String
+    let items: [AzureBillingLineItem]
     let fetchedAt: Date
 }
 

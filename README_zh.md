@@ -2,9 +2,9 @@
 
 [English](README.md) | **简体中文**
 
-一款原生 SwiftUI + MapKit（iOS 17.0+）iPhone 应用，在可交互的 3D 卫星地球上直观展示你租用的全球 VPS / 云主机分布、实时 TCP 连通性与延迟、硬件配置、账单续费提醒，并原生支持 **GCP / DigitalOcean / Vultr / AWS / 阿里云** 账单查询与服务器一键同步。
+一款原生 SwiftUI + MapKit（iOS 17.0+）iPhone 应用，在可交互的 3D 卫星地球上直观展示你租用的全球 VPS / 云主机分布、用户当前地理位置、实时 TCP 连通性与延迟、硬件配置、账单续费提醒，并原生支持 **AWS / GCP / Microsoft Azure（国际版 & 中国版世纪互联）/ 阿里云 / DigitalOcean / Vultr** 账单查询与服务器一键同步。
 
-- **零第三方依赖**：仅使用 Apple 原生框架（`SwiftUI`、`MapKit`、`Network`、`CryptoKit`、`Security`、`Foundation`、`UIKit`），Xcode 开箱即编译。
+- **零第三方依赖**：仅使用 Apple 原生框架（`SwiftUI`、`MapKit`、`CoreLocation`、`Network`、`CryptoKit`、`Security`、`Foundation`、`UIKit`），Xcode 开箱即编译。
 - **免费 Apple ID 自签名兼容**：不依赖 Push Notifications、CloudKit、App Groups 等任何付费 Capability。
 - **中英双语界面（`zh-Hans` & `en`）**：默认自动跟随 iPhone 系统语言，也支持在「设置」中一键即时切换「跟随系统 / 简体中文 / English」。
 - **纯本地隐私存储**：服务器列表保存在本地 JSON 文件；云厂商 API Token / 私钥加密存储在 iPhone **Keychain** 中，导出 JSON 备份绝不包含任何密钥。
@@ -13,18 +13,20 @@
 
 ## 核心功能
 
-- **3D 卫星地球主视图**：基于 `MapKit` 真实地形卫星地球（`.imagery(elevation: .realistic)`），支持自由旋转、缩放、双击聚焦及一键复位全球视角；状态圆点圆心精准锚定真实经纬度（绿色在线 / 红色超时离线 / 灰色未检测），选中缩放不漂移。
-- **按公网 IP 自动地理定位（RFC 8805 Geofeed 优先）**：支持输入公网 IP 或域名自动定位经纬度与城市/州省（优先采用支持云厂商官方 RFC 8805 Geofeed 的 `ipinfo.io` 与 `api.ipapi.is`，自动降级至 `ipwho.is` / `get.geojs.io`），支持单机更新、云同步自动定位及全局一键校准，同时保留 45+ 常见云机房坐标库与手动微调。
-- **顶部悬浮状态栏 & 底部可拉起列表抽屉**：实时统计「在线数 / 总节点数」、一键全局并发测速、直达云账单与同步看板、按云厂商（GCP / DigitalOcean / AWS / Vultr / 阿里云 / 其他）筛选，点击列表项平滑飞跃聚焦并弹出详情。
-- **云账单与服务器一键同步**：
+- **3D 卫星地球主视图 & X 风格启动动效**：启动时以 X (Twitter) 风格矢量图标蓄力穿屏动画平滑进入 `MapKit` 真实地形卫星地球（`.imagery(elevation: .realistic)`），支持自由旋转、缩放、双击聚焦及一键复位全球视角；状态圆点圆心精准锚定真实经纬度（绿色在线 / 红色超时离线 / 灰色未检测），选中缩放不漂移。
+- **地球仪上的「我的位置」（iPhone GPS / 本机公网 IP）**：支持通过 **iPhone 系统定位（CoreLocation 使用期间定位 + 反向地理编码）** 或 **本机公网 IP（免定位权限）** 在 3D 地球仪上标记你当前所在位置；点击位置光点可查看坐标、当前出口 IP / 运营商或 GPS 精度，以及与最近服务器节点的大圆距离。
+- **按公网 IP 或域名定位**时，应用依次通过 HTTPS 查询 `ipinfo.io` → `api.ipapi.is` → `ipwho.is` → `get.geojs.io`，采用首个有效坐标，无需 API 密钥。单机更新、批量校准和云同步都按此顺序查询，并根据返回结果显示城市、州省和国家。也可从 50 个以上的云机房预设中选择位置，或手动微调坐标。
+- **地球与服务器抽屉**。顶部显示在线数和续费提醒。底部默认预览节点地址、延迟与费用，向下拖动把手可查看更多地图，向上展开可按厂商筛选。点「全部测速」可并发检测所有节点，点「+」可添加服务器。
+- **云账单与服务器一键同步**。看板按币种分别展示云端账单和本地预估月费。展开未接入的厂商即可打开对应的凭据页或接入指南。
+  - **AWS**：原生 `CryptoKit` SigV4 签名，支持多区域免费同步 **EC2 + Lightsail**，以及独立手动按需查询 **Cost Explorer**（避免全局刷新触发约 `$0.01/次` 的 API 费用）。
   - **GCP**：Compute Engine 全局聚合接口一键同步（支持多项目 ID，免费，无需先开 BigQuery）；BigQuery Billing Export 实时查询本月原价、免费额度/赠金抵扣、净应付及服务/区域明细。
+  - **Microsoft Azure（国际版 & 中国版世纪互联 21Vianet）**：原生 Entra ID 服务主体 OAuth2，同时独立支持 **Azure 国际版**（`management.azure.com`）与 **Azure 中国版世纪互联**（`management.chinacloudapi.cn`），免费拉取 **Cost Management** 本月服务消费明细，并一键同步 **ARM 虚拟机 + 网卡 + 公网 IP**。
+  - **阿里云**：原生 `CryptoKit` ACS3-HMAC-SHA256 签名，支持免费拉取 **BSSOpenApi** 月账单与余额，以及多地域同步 **ECS + 轻量应用服务器（SWAS）**（自动带出实例到期时间以触发 `≤ 7` 天续费提醒）。
   - **DigitalOcean**：实时本月消耗、账户余额、账单流水 + 全量 Droplet 一键同步。
   - **Vultr**：本月待出账、账户余额、流水 + 实例与套餐月费一键同步。
-  - **AWS**：原生 `CryptoKit` SigV4 签名，支持多区域免费同步 **EC2 + Lightsail**，以及独立手动按需查询 **Cost Explorer**（避免全局刷新触发约 `$0.01/次` 的 API 费用）。
-  - **阿里云**：原生 `CryptoKit` ACS3-HMAC-SHA256 签名，支持免费拉取 **BSSOpenApi** 月账单与余额，以及多地域同步 **ECS + 轻量应用服务器（SWAS）**（自动带出实例到期时间以触发 `≤ 7` 天续费提醒）。
 - **服务器详情面板（Bottom Sheet）**：半屏/全屏拖拽（`.medium` / `.large`），含概览与延迟、公网 IP 一键复制（含 Toast 与触觉反馈）、按 IP 更新地理位置、CPU/内存/磁盘/月流量、账单与续费（距到期 `≤ 7` 天高亮提醒）、多行备注，以及单机测速、编辑、删除。
 - **轻量级 TCP 探测**：使用 `Network.framework`（`NWConnection`）直连 `IP:Port` 发起 TCP 握手测速（3 秒超时），无需在服务器安装 Agent。
-- **JSON 导入导出 & 示例数据**：首次启动内置 4 台跨洲示例服务器（支持一键清空与重新载入）；设置页支持复制/分享 JSON、复制 AI 模板及兼容 Markdown 代码块的宽容 JSON 批量导入。
+- **JSON 导入导出 & 示例数据**：首次启动内置 4 台跨洲示例服务器（支持一键清空与重新载入）；在「数据与设置 → JSON 导入与导出」中可以预览、复制或分享 JSON，复制 AI 模板，也可以批量导入 Markdown 代码块中的 JSON。
 
 ---
 
@@ -34,8 +36,8 @@ OrbitNode 采用 **语义化版本号（SemVer `MAJOR.MINOR.PATCH`）** + **轨�
 
 | 版本号 | 代号 | 含义 | 状态 |
 | :--- | :--- | :--- | :--- |
-| **`v1.0.x`** | **`Kármán`**（卡门线） | 海拔 100 km 大气层与太空分界线，初代正式入轨 | **当前版本 (`v1.0.1`)** |
-| **`v1.1.x`** | **`Perigee`**（近地点） | 轨道最贴近地球的精细打磨与效率提升 | 规划中 |
+| **`v1.0.x`** | **`Kármán`**（卡门线） | 海拔 100 km 大气层与太空分界线，初代正式入轨 | 已发布 (`v1.0.1`) |
+| **`v1.1.x`** | **`Perigee`**（近地点） | 轨道最贴近地球的精细打磨与效率提升 | **当前版本 (`v1.1.0`)** |
 | **`v1.2.x`** | **`Apogee`**（远地点） | 轨道远端视野拓展与监控/分析增强 | 规划中 |
 | **`v1.3.x`** | **`Helios`**（太阳同步轨道） | 全天候光照同步与自动化能力演进 | 规划中 |
 | **`v2.0.x`** | **`Lagrange`**（拉格朗日点） | 跨代架构与多维空间体验升级 | 远景规划 |
@@ -57,14 +59,14 @@ OrbitNode/
 ├── OrbitNode/
 │   ├── OrbitNodeApp.swift          # 应用入口（默认深色模式 + 双语环境注入）
 │   ├── Models/                     # 数据模型、账单模型与全球机房坐标库
-│   ├── Services/                   # TCP 探测、IP 定位、本地化、Keychain 与 5 家云 API 客户端
+│   ├── Services/                   # TCP 探测、IP 定位、用户定位、本地化、Keychain 与 6 家云 API 客户端
 │   ├── ViewModels/                 # MVVM 状态管理
 │   ├── Views/                      # 3D 地球、抽屉、详情、表单、设置、账单与指南界面
 │   └── Resources/
 │       ├── Assets.xcassets         # OrbitNode-Minimal 1024×1024 AppIcon 与主题色
 │       ├── zh-Hans.lproj/Localizable.strings
 │       └── en.lproj/Localizable.strings
-└── OrbitNodeTests/                 # 20 项单元测试（双语键校验、RSA JWT、SigV4、ACS3 与 GeoIP）
+└── OrbitNodeTests/                 # 32 项单元测试，覆盖启动动画、用户位置、Azure 国际/中国版、抽屉、相机、双语、IP 定位、云 API 与存储
 ```
 
 ---
@@ -98,7 +100,7 @@ OrbitNode/
 
 ## 内置云厂商 API 接入指南
 
-> App 内置了中英文可视化指南（入口：**顶栏账单图标 -> API 指南** 或 **设置 -> 内置云厂商 API 接入指南**）。请始终坚持**最小只读权限**原则；密钥仅存于本机 Keychain。
+> App 内置了中英文可视化指南（入口：**顶栏账单图标 -> API 指南** 或 **数据与设置 → API 接入指南**）。请始终坚持**最小只读权限**原则；密钥仅存于本机 Keychain。
 
 ### 1. GCP（Compute Engine 一键同步 + BigQuery 实时净账单）
 - **认证方式**：Service Account JSON（App 本地 `Security.framework` 签发 RS256 JWT -> Google OAuth2）
@@ -126,6 +128,10 @@ OrbitNode/
 ### 5. 阿里云（ACS3 签名 · BSS 免费账单 + ECS/轻量应用服务器同步）
 - **认证方式**：RAM 子账号 AccessKey + 原生 `CryptoKit` **ACS3-HMAC-SHA256**（全部接口免费调用）
 - **控制台步骤**：在 **RAM 访问控制 -> 用户** 创建只读子账号，授予 **`AliyunBSSReadOnlyAccess`**、**`AliyunECSReadOnlyAccess`**、**`AliyunSWASReadOnlyAccess`**，填入密钥及地域代码（如 `cn-hongkong,ap-southeast-1,cn-hangzhou`），同步实例时自动带出到期时间以触发 `≤ 7` 天续费提醒。
+
+### 6. Microsoft Azure（国际版 & 中国版世纪互联 · Cost Management 免费账单 + VM 同步）
+- **认证方式**：Microsoft Entra ID 服务主体 OAuth2 Client Credentials（国际版 `login.microsoftonline.com`，中国版世纪互联 `login.chinacloudapi.cn`，全部接口免费调用）
+- **控制台步骤**：登录 Azure 门户（国际版 `portal.azure.com` / 中国版 `portal.azure.cn`）注册只读应用并生成 Client Secret，在目标订阅的 **访问控制 (IAM)** 中仅授予 **`Reader`** 与 **`Cost Management Reader`** 角色。国际版与中国版凭据在 OrbitNode Keychain 中独立保存，可同时接入。
 
 ---
 

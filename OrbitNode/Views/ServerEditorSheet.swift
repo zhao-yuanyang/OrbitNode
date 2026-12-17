@@ -19,30 +19,44 @@ struct ServerEditorSheet: View {
                     Section {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
                             .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(Color(red: 0.98, green: 0.65, blue: 0.14))
+                            .foregroundStyle(OrbitStyle.warning)
                     }
                 }
 
-                // 1. 基本信息
-                Section(L10n.tr("editor.section.basic")) {
-                    TextField(L10n.tr("editor.name_placeholder"), text: $viewModel.name)
-                        .textInputAutocapitalization(.words)
-
+                OrbitFormSection(title: L10n.tr("editor.section.basic"), icon: "server.rack") {
+                    HStack(spacing: 12) {
+                        ProviderIcon(provider: viewModel.provider, size: 46)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(L10n.tr("editor.name"))
+                                .font(.caption)
+                                .foregroundStyle(OrbitStyle.muted)
+                            TextField(L10n.tr("editor.name_placeholder"), text: $viewModel.name)
+                                .accessibilityLabel(L10n.tr("editor.name"))
+                                .textInputAutocapitalization(.words)
+                                .font(.headline)
+                        }
+                    }
+                    .padding(.vertical, 6)
                     Picker(L10n.tr("editor.provider"), selection: $viewModel.provider) {
                         ForEach(CloudProvider.allCases) { provider in
-                            Label(provider.displayName, systemImage: provider.symbolName)
-                                .tag(provider)
+                            Label(provider.displayName, systemImage: provider.symbolName).tag(provider)
                         }
                     }
                 }
 
-                // 2. 网络与探测
-                Section(L10n.tr("editor.section.network")) {
-                    TextField(L10n.tr("editor.ip_placeholder"), text: $viewModel.ipAddress)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .font(.system(.body, design: .monospaced))
+                OrbitFormSection(title: L10n.tr("editor.section.network"), icon: "waveform.path.ecg") {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(L10n.tr("editor.address"))
+                            .font(.caption)
+                            .foregroundStyle(OrbitStyle.muted)
+                        TextField(L10n.tr("editor.ip_placeholder"), text: $viewModel.ipAddress)
+                            .accessibilityLabel(L10n.tr("editor.address"))
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .font(.system(.body, design: .monospaced))
+                    }
+                    .padding(.vertical, 4)
 
                     HStack {
                         Text(L10n.tr("editor.port"))
@@ -54,32 +68,12 @@ struct ServerEditorSheet: View {
                             .font(.system(.body, design: .monospaced))
                     }
 
-                    HStack(spacing: 8) {
-                        Text(L10n.tr("editor.quick_ports"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        ForEach(quickPorts, id: \.self) { port in
-                            Button("\(port)") {
-                                HapticService.selection()
-                                viewModel.portText = "\(port)"
-                            }
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(
-                                viewModel.portText == "\(port)"
-                                    ? Color(red: 0.22, green: 0.74, blue: 0.97).opacity(0.28)
-                                    : Color.white.opacity(0.08),
-                                in: Capsule()
-                            )
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    QuickValues(title: L10n.tr("editor.quick_ports"), options: quickPorts.map(String.init),
+                                value: $viewModel.portText)
                 }
 
-                // 3. 地理位置
-                Section {
+                OrbitFormSection(title: L10n.tr("editor.section.coords"), icon: "mappin.and.ellipse",
+                                 footer: L10n.tr("editor.coords_footer")) {
                     Button {
                         Task { await viewModel.locateFromIPAddress() }
                     } label: {
@@ -87,14 +81,14 @@ struct ServerEditorSheet: View {
                             if viewModel.isLocatingByIP {
                                 ProgressView()
                                     .scaleEffect(0.8)
-                                    .tint(Color(red: 0.22, green: 0.74, blue: 0.97))
+                                    .tint(Color.accentColor)
                             } else {
                                 Image(systemName: "location.magnifyingglass")
-                                    .foregroundStyle(Color(red: 0.22, green: 0.74, blue: 0.97))
+                                    .foregroundStyle(Color.accentColor)
                             }
                             Text(viewModel.isLocatingByIP ? L10n.tr("editor.locating_by_ip") : L10n.tr("editor.locate_by_ip"))
                                 .fontWeight(.semibold)
-                                .foregroundStyle(Color(red: 0.22, green: 0.74, blue: 0.97))
+                                .foregroundStyle(Color.accentColor)
                             Spacer()
                         }
                     }
@@ -103,36 +97,19 @@ struct ServerEditorSheet: View {
                     if let status = viewModel.geoStatusMessage {
                         Label(status, systemImage: "checkmark.circle.fill")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Color(red: 0.13, green: 0.80, blue: 0.45))
+                            .foregroundStyle(Color.accentColor)
                     }
 
                     if let err = viewModel.geoErrorMessage {
                         Label(err, systemImage: "exclamationmark.triangle.fill")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Color(red: 0.96, green: 0.35, blue: 0.38))
+                            .foregroundStyle(OrbitStyle.critical)
                     }
 
                     TextField(L10n.tr("editor.region_placeholder"), text: $viewModel.regionName)
 
-                    HStack {
-                        Text(L10n.tr("editor.latitude"))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        TextField(L10n.tr("editor.coord_placeholder"), text: $viewModel.latitudeText)
-                            .keyboardType(.numbersAndPunctuation)
-                            .multilineTextAlignment(.trailing)
-                            .font(.system(.body, design: .monospaced))
-                    }
-
-                    HStack {
-                        Text(L10n.tr("editor.longitude"))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        TextField(L10n.tr("editor.coord_placeholder"), text: $viewModel.longitudeText)
-                            .keyboardType(.numbersAndPunctuation)
-                            .multilineTextAlignment(.trailing)
-                            .font(.system(.body, design: .monospaced))
-                    }
+                    coordinateInput("editor.latitude", text: $viewModel.latitudeText)
+                    coordinateInput("editor.longitude", text: $viewModel.longitudeText)
 
                     Button {
                         HapticService.impact(.light)
@@ -147,14 +124,9 @@ struct ServerEditorSheet: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                } header: {
-                    Text(L10n.tr("editor.section.coords"))
-                } footer: {
-                    Text(L10n.tr("editor.coords_footer"))
                 }
 
-                // 4. 硬件配置
-                Section(L10n.tr("editor.section.hardware")) {
+                OrbitFormSection(title: L10n.tr("editor.section.hardware"), icon: "cpu") {
                     Stepper(value: $viewModel.cpuCores, in: 1...128) {
                         HStack {
                             Text(L10n.tr("editor.cpu_cores"))
@@ -174,28 +146,8 @@ struct ServerEditorSheet: View {
                             .font(.system(.body, design: .monospaced))
                     }
 
-                    HStack(spacing: 6) {
-                        Text(L10n.tr("editor.quick_memory"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        ForEach(quickMemoryOptions, id: \.self) { option in
-                            Button("\(option)G") {
-                                HapticService.selection()
-                                viewModel.memoryGBText = option
-                            }
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(
-                                viewModel.memoryGBText == option
-                                    ? Color(red: 0.22, green: 0.74, blue: 0.97).opacity(0.28)
-                                    : Color.white.opacity(0.08),
-                                in: Capsule()
-                            )
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    QuickValues(title: L10n.tr("editor.quick_memory"), options: quickMemoryOptions,
+                                suffix: "G", value: $viewModel.memoryGBText)
 
                     HStack {
                         Text(L10n.tr("editor.disk_gb"))
@@ -220,8 +172,7 @@ struct ServerEditorSheet: View {
                     }
                 }
 
-                // 5. 账单与续费
-                Section(L10n.tr("editor.section.billing")) {
+                OrbitFormSection(title: L10n.tr("editor.section.billing"), icon: "creditcard") {
                     Picker(L10n.tr("editor.billing_cycle"), selection: $viewModel.billingCycle) {
                         ForEach(BillingCycle.allCases) { cycle in
                             Text(cycle.displayName).tag(cycle)
@@ -256,12 +207,13 @@ struct ServerEditorSheet: View {
                     }
                 }
 
-                // 6. 备注
-                Section(L10n.tr("editor.section.notes")) {
+                OrbitFormSection(title: L10n.tr("editor.section.notes"), icon: "note.text") {
                     TextEditor(text: $viewModel.notes)
+                        .scrollContentBackground(.hidden)
                         .frame(minHeight: 96)
                 }
             }
+            .orbitForm()
             .navigationTitle(viewModel.isEditing ? L10n.tr("editor.title_edit") : L10n.tr("editor.title_add"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -293,6 +245,19 @@ struct ServerEditorSheet: View {
         .preferredColorScheme(.dark)
     }
 
+    private func coordinateInput(_ key: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(L10n.tr(key))
+                .font(.caption)
+                .foregroundStyle(OrbitStyle.muted)
+            TextField(L10n.tr("editor.coord_placeholder"), text: text)
+                .accessibilityLabel(L10n.tr(key))
+                .keyboardType(.numbersAndPunctuation)
+                .font(.system(.body, design: .monospaced))
+        }
+        .padding(.vertical, 4)
+    }
+
     private func attemptSave() async {
         if !viewModel.hasCoordinatesFilled,
            !viewModel.ipAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -314,6 +279,40 @@ struct ServerEditorSheet: View {
             viewModel.validationMessage = error.localizedDescription
             isShowingValidationAlert = true
         }
+    }
+}
+
+private struct QuickValues: View {
+    let title: String
+    let options: [String]
+    var suffix = ""
+    @Binding var value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption).foregroundStyle(OrbitStyle.muted)
+            HStack(spacing: 6) {
+                ForEach(options, id: \.self) { option in
+                    let active = option == value
+                    Button {
+                        HapticService.selection()
+                        value = option
+                    } label: {
+                        Text(verbatim: option + suffix)
+                            .font(.system(.subheadline, design: .monospaced, weight: .semibold))
+                            .foregroundStyle(active ? OrbitStyle.ink : .white)
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .background(active ? Color.accentColor : .white.opacity(0.08),
+                                        in: RoundedRectangle(cornerRadius: 11))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(active ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
 
@@ -357,7 +356,7 @@ struct RegionPickerSheet: View {
                     ContentUnavailableView.search(text: searchText)
                 } else {
                     ForEach(groupedPresets, id: \.continent) { group in
-                        Section(group.continent) {
+                        OrbitFormSection(title: group.continent, icon: "globe") {
                             ForEach(group.presets) { preset in
                                 Button {
                                     onSelect(preset)
@@ -379,7 +378,7 @@ struct RegionPickerSheet: View {
                                         }
                                         Spacer()
                                         Image(systemName: "mappin.circle.fill")
-                                            .foregroundStyle(Color(red: 0.22, green: 0.74, blue: 0.97))
+                                            .foregroundStyle(Color.accentColor)
                                     }
                                     .contentShape(Rectangle())
                                 }
@@ -389,6 +388,7 @@ struct RegionPickerSheet: View {
                     }
                 }
             }
+            .orbitForm()
             .searchable(text: $searchText, prompt: L10n.tr("region_picker.prompt"))
             .navigationTitle(L10n.tr("region_picker.title"))
             .navigationBarTitleDisplayMode(.inline)

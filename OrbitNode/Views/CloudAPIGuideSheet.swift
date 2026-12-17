@@ -14,75 +14,30 @@ struct CloudAPIGuideSheet: View {
         _selectedProvider = State(initialValue: resolved)
     }
 
-    private var supportedProviders: [CloudProvider] {
-        CloudProvider.integratedProviders
-    }
-
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: "lock.shield.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(Color(red: 0.13, green: 0.80, blue: 0.45))
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(L10n.tr("guide.security_title"))
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(.white)
+                VStack(spacing: 0) {
+                    ProviderPicker(selection: $selectedProvider)
+                        .padding(.vertical, 10)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 20) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                OrbitHeading(title: L10n.tr("guide.security_title"), icon: "lock.shield")
                                 Text(L10n.tr("guide.security_body"))
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(.white.opacity(0.72))
+                                    .font(.subheadline)
+                                    .foregroundStyle(OrbitStyle.muted)
                                     .lineSpacing(3)
                             }
+                            .orbitPanel()
+                            guideContent(for: selectedProvider)
                         }
-                        .padding(13)
-                        .background(Color(red: 0.13, green: 0.80, blue: 0.45).opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .strokeBorder(Color(red: 0.13, green: 0.80, blue: 0.45).opacity(0.35), lineWidth: 0.85)
-                        )
-
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(supportedProviders) { provider in
-                                    Button {
-                                        HapticService.selection()
-                                        withAnimation(.easeInOut(duration: 0.2)) {
-                                            selectedProvider = provider
-                                        }
-                                    } label: {
-                                        HStack(spacing: 6) {
-                                            Image(systemName: provider.symbolName)
-                                                .font(.system(size: 11, weight: .semibold))
-                                            Text(provider.displayName)
-                                                .font(.system(size: 13, weight: .semibold))
-                                        }
-                                        .foregroundStyle(selectedProvider == provider ? Color(red: 0.04, green: 0.07, blue: 0.12) : .white.opacity(0.85))
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                        .background(
-                                            Capsule()
-                                                .fill(selectedProvider == provider ? provider.tintColor : Color.white.opacity(0.08))
-                                        )
-                                        .overlay(
-                                            Capsule()
-                                                .strokeBorder(selectedProvider == provider ? provider.tintColor : Color.white.opacity(0.14), lineWidth: 0.8)
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-
-                        guideContent(for: selectedProvider)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 12)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 14)
-                    .padding(.bottom, 32)
+                    .id(selectedProvider)
                 }
+                .background(OrbitStyle.ink.ignoresSafeArea())
 
                 if let copiedToast {
                     ToastBannerView(item: copiedToast)
@@ -114,7 +69,7 @@ struct CloudAPIGuideSheet: View {
                 statusText: isEN
                     ? "Native Integration (Compute Engine VM Sync + BigQuery Net Billing)"
                     : "已内置原生接入（Compute Engine 一键同步 + BigQuery 实时净账单）",
-                statusTint: Color(red: 0.13, green: 0.80, blue: 0.45),
+                statusTint: Color.accentColor,
                 authSummary: isEN
                     ? "Service Account RS256 JWT (local Security.framework) -> Google OAuth2"
                     : "Service Account RS256 JWT（本地 Security.framework 签发）-> Google OAuth2",
@@ -141,13 +96,64 @@ struct CloudAPIGuideSheet: View {
                 onCopySnippet: { copySnippet($0, label: isEN ? "Copied GCP BigQuery SQL" : "已复制 GCP BigQuery 账单 SQL") }
             )
 
+        case .azure:
+            GuideProviderCard(
+                provider: .azure,
+                statusText: isEN
+                    ? "Native Integration (Global & China 21Vianet · Billing + VM Sync)"
+                    : "已内置原生接入（国际版 & 中国版世纪互联 · 免费账单 + VM 同步）",
+                statusTint: Color.accentColor,
+                authSummary: isEN
+                    ? "Microsoft Entra ID Service Principal OAuth2 Client Credentials (Global & AzureChinaCloud)"
+                    : "Microsoft Entra ID 服务主体 OAuth2（分别支持国际版与世纪互联中国版认证端点）",
+                endpoints: [
+                    "Global Auth: POST https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token",
+                    "Global ARM:  https://management.azure.com/subscriptions/{subId}/...",
+                    "China Auth:  POST https://login.chinacloudapi.cn/{tenantId}/oauth2/v2.0/token",
+                    "China ARM:   https://management.chinacloudapi.cn/subscriptions/{subId}/..."
+                ],
+                steps: isEN ? [
+                    "Sign in to Azure Portal (Global: portal.azure.com · China 21Vianet: portal.azure.cn) -> Microsoft Entra ID -> App registrations -> New registration.",
+                    "Record Application (client) ID and Directory (tenant) ID, then create a secret under Certificates & secrets -> Client secrets.",
+                    "Open your Subscription(s) -> Access control (IAM) -> Add role assignment, and grant this app only: Reader (VM & Public IP sync) + Cost Management Reader (monthly cost).",
+                    "In OrbitNode Credentials -> Azure, pick Global or China (21Vianet) — both can be saved independently — and enter Tenant ID, Client ID, Client Secret, and Subscription ID(s)."
+                ] : [
+                    "登录 Azure 门户（国际版 portal.azure.com；中国版世纪互联 portal.azure.cn），进入「Microsoft Entra ID -> 应用注册 -> 新注册」创建一个专用只读应用。",
+                    "记录「应用程序(客户端) ID (Client ID)」与「目录(租户) ID (Tenant ID)」，并在「证书和密码」中生成一个客户端密码（Client Secret）。",
+                    "进入目标「订阅 -> 访问控制 (IAM) -> 添加角色分配」，仅向该应用授予两个最小只读角色：Reader（读取虚拟机与公网 IP）和 Cost Management Reader（读取当月成本）。",
+                    "在 OrbitNode「云厂商凭据 -> Azure」中切换「国际版」或「中国版 (世纪互联)」（两套环境可同时独立配置），填入 Tenant ID、Client ID、Secret 与 Subscription ID 即可。"
+                ],
+                notes: isEN
+                    ? "Cost Management Query & ARM Compute/Network read calls are free. For Azure China via CLI, run `az cloud set --name AzureChinaCloud` first."
+                    : "Azure Cost Management 查询与 ARM 虚拟机/公网 IP 只读接口均免费。若使用 Azure CLI 操作中国版，请先执行 `az cloud set --name AzureChinaCloud`。",
+                snippetTitle: isEN ? "Least-Privilege Azure CLI Setup (Global / China)" : "最小只读权限 Azure CLI 创建命令（国际版 / 中国版通用）",
+                snippetText: isEN ? """
+                # Uncomment for Azure China (21Vianet):
+                # az cloud set --name AzureChinaCloud
+                SUB_ID="<YOUR_SUBSCRIPTION_ID>"
+                az ad sp create-for-rbac --name "orbitnode-readonly" \\
+                  --role "Reader" --scopes "/subscriptions/$SUB_ID"
+                az role assignment create --assignee "<APP_ID_FROM_ABOVE>" \\
+                  --role "Cost Management Reader" --scope "/subscriptions/$SUB_ID"
+                """ : """
+                # 接入中国版（世纪互联）请先取消下行注释：
+                # az cloud set --name AzureChinaCloud
+                SUB_ID="<你的订阅 ID>"
+                az ad sp create-for-rbac --name "orbitnode-readonly" \\
+                  --role "Reader" --scopes "/subscriptions/$SUB_ID"
+                az role assignment create --assignee "<上方输出的 appId>" \\
+                  --role "Cost Management Reader" --scope "/subscriptions/$SUB_ID"
+                """,
+                onCopySnippet: { copySnippet($0, label: isEN ? "Copied Azure CLI setup commands" : "已复制 Azure 只读服务主体创建命令") }
+            )
+
         case .digitalOcean:
             GuideProviderCard(
                 provider: .digitalOcean,
                 statusText: isEN
                     ? "Native Integration (Live Billing + Droplet Sync)"
                     : "已内置原生接入（实时账单 + Droplet 一键同步）",
-                statusTint: Color(red: 0.13, green: 0.80, blue: 0.45),
+                statusTint: Color.accentColor,
                 authSummary: isEN
                     ? "Fine-grained Personal Access Token (Bearer, free)"
                     : "Bearer Token（Fine-grained Personal Access Token，完全免费）",
@@ -179,7 +185,7 @@ struct CloudAPIGuideSheet: View {
                 statusText: isEN
                     ? "Native Integration (Pending Charges + Instance & Plan Sync)"
                     : "已内置原生接入（待出账账单 + 实例与套餐月费同步）",
-                statusTint: Color(red: 0.13, green: 0.80, blue: 0.45),
+                statusTint: Color.accentColor,
                 authSummary: isEN
                     ? "Account API Key (Bearer Token, free)"
                     : "Bearer Token（Account API Key，完全免费）",
@@ -211,7 +217,7 @@ struct CloudAPIGuideSheet: View {
                 statusText: isEN
                     ? "Native Integration (SigV4 · EC2/Lightsail Sync + Cost Explorer)"
                     : "已内置原生接入（SigV4 签名 · EC2/Lightsail 同步 + Cost Explorer）",
-                statusTint: Color(red: 0.13, green: 0.80, blue: 0.45),
+                statusTint: Color.accentColor,
                 authSummary: isEN
                     ? "IAM AccessKey + Native CryptoKit AWS Signature Version 4"
                     : "IAM AccessKey + 原生 CryptoKit AWS Signature Version 4",
@@ -260,7 +266,7 @@ struct CloudAPIGuideSheet: View {
                 statusText: isEN
                     ? "Native Integration (ACS3 · BSS Billing + ECS/SWAS Sync)"
                     : "已内置原生接入（ACS3 签名 · BSS 免费账单 + ECS/轻量同步）",
-                statusTint: Color(red: 0.13, green: 0.80, blue: 0.45),
+                statusTint: Color.accentColor,
                 authSummary: isEN
                     ? "Read-only RAM AccessKey + Native CryptoKit ACS3-HMAC-SHA256"
                     : "RAM 只读子账号 AccessKey + 原生 CryptoKit ACS3-HMAC-SHA256",
@@ -295,7 +301,7 @@ struct CloudAPIGuideSheet: View {
         HapticService.notification(.success)
         toastTask?.cancel()
         withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
-            copiedToast = ToastItem(message: label, icon: "doc.on.doc.fill", tint: Color(red: 0.22, green: 0.74, blue: 0.97))
+            copiedToast = ToastItem(message: label, icon: "doc.on.doc.fill", tint: Color.accentColor)
         }
         toastTask = Task {
             try? await Task.sleep(for: .seconds(2.0))
@@ -322,113 +328,75 @@ private struct GuideProviderCard: View {
     let onCopySnippet: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                ProviderBadgeView(provider: provider)
-                Spacer()
-            }
-
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(statusTint)
-                    .frame(width: 7, height: 7)
-                Text(statusText)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(statusTint)
-            }
-
-            Divider().overlay(Color.white.opacity(0.10))
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(L10n.tr("guide.auth_label"))
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.55))
-                Text(authSummary)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white)
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(L10n.tr("guide.endpoints_label"))
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.55))
-                ForEach(endpoints, id: \.self) { endpoint in
-                    Text(endpoint)
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .foregroundStyle(Color(red: 0.22, green: 0.74, blue: 0.97))
-                        .textSelection(.enabled)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 12) {
+                ProviderIcon(provider: provider, size: 48)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(provider.displayName)
+                        .font(.title2.bold())
+                    Text(statusText)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(statusTint)
                 }
             }
-
             VStack(alignment: .leading, spacing: 8) {
-                Text(L10n.tr("guide.steps_label"))
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.55))
-
+                OrbitHeading(title: L10n.tr("guide.auth_label"), icon: "key")
+                Text(authSummary).font(.subheadline).foregroundStyle(OrbitStyle.muted)
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                OrbitHeading(title: L10n.tr("guide.steps_label"), icon: "list.number")
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                    HStack(alignment: .top, spacing: 8) {
-                        Text("\(index + 1)")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(provider.tintColor)
-                            .frame(width: 20, height: 20)
-                            .background(provider.tintColor.opacity(0.18), in: Circle())
-
+                    HStack(alignment: .top, spacing: 12) {
+                        Text(index + 1, format: .number)
+                            .font(.caption.monospacedDigit().bold())
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 24, height: 24)
+                            .background(Color.accentColor.opacity(0.12), in: Circle())
                         Text(step)
-                            .font(.system(size: 13))
-                            .foregroundStyle(.white.opacity(0.88))
-                            .lineSpacing(3)
+                            .font(.subheadline)
+                            .lineSpacing(4)
+                            .textSelection(.enabled)
                     }
                 }
-            }
-
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "info.circle.fill")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color(red: 0.98, green: 0.65, blue: 0.14))
-                Text(notes)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.75))
+                Label(notes, systemImage: "info.circle")
+                    .font(.footnote)
                     .lineSpacing(3)
+                    .foregroundStyle(OrbitStyle.warning)
             }
-            .padding(10)
-            .background(Color(red: 0.98, green: 0.65, blue: 0.14).opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .orbitPanel()
+            VStack(alignment: .leading, spacing: 10) {
+                OrbitHeading(title: L10n.tr("guide.endpoints_label"), icon: "network")
+                ForEach(endpoints, id: \.self) { endpoint in
+                    Text(endpoint)
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(OrbitStyle.muted)
+                        .textSelection(.enabled)
+                }
+            }
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text(snippetTitle)
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .font(.subheadline.bold())
                     Spacer()
                     Button {
                         onCopySnippet(snippetText)
                     } label: {
                         Label(L10n.tr("common.copy"), systemImage: "doc.on.doc")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color(red: 0.22, green: 0.74, blue: 0.97))
+                            .font(.footnote.weight(.semibold))
+                            .frame(minHeight: 44)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
-                    .buttonStyle(.plain)
                 }
-
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal) {
                     Text(snippetText)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .font(.system(.caption, design: .monospaced))
                         .textSelection(.enabled)
-                        .padding(10)
+                        .padding(.bottom, 6)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.black.opacity(0.42), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
+            .orbitPanel()
         }
-        .padding(15)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.9)
-        )
+        .padding(.bottom, 18)
     }
 }

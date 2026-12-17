@@ -45,6 +45,14 @@ struct RegionPreset: Identifiable, Hashable, Sendable {
         "gcp-asia-northeast1": ("GCP asia-northeast1 Tokyo", "Tokyo, Japan"),
         "gcp-asia-southeast1": ("GCP asia-southeast1 Singapore", "Singapore"),
         "gcp-europe-west3": ("GCP europe-west3 Frankfurt", "Frankfurt, Germany"),
+        "azure-eastus": ("Azure East US Virginia", "Virginia, USA"),
+        "azure-westus2": ("Azure West US 2 Washington", "Washington, USA"),
+        "azure-eastasia": ("Azure East Asia Hong Kong", "Hong Kong"),
+        "azure-southeastasia": ("Azure Southeast Asia Singapore", "Singapore"),
+        "azure-japaneast": ("Azure Japan East Tokyo", "Tokyo, Japan"),
+        "azure-westeurope": ("Azure West Europe Netherlands", "Amsterdam, Netherlands"),
+        "azure-chinaeast2": ("Azure China East 2 Shanghai (21Vianet)", "Shanghai, China"),
+        "azure-chinanorth3": ("Azure China North 3 Hebei (21Vianet)", "Hebei, China"),
         "aliyun-hk": ("Alibaba Cloud Hong Kong", "Hong Kong"),
         "aliyun-sg": ("Alibaba Cloud Singapore", "Singapore"),
         "aliyun-hz": ("Alibaba Cloud Hangzhou", "Hangzhou, China"),
@@ -96,6 +104,16 @@ struct RegionPreset: Identifiable, Hashable, Sendable {
         RegionPreset(id: "gcp-asia-northeast1", displayName: "GCP asia-northeast1 东京", city: "日本东京", continent: "亚洲", providerHint: .gcp, latitude: 35.6762, longitude: 139.6503),
         RegionPreset(id: "gcp-asia-southeast1", displayName: "GCP asia-southeast1 新加坡", city: "新加坡", continent: "亚洲", providerHint: .gcp, latitude: 1.3521, longitude: 103.8198),
         RegionPreset(id: "gcp-europe-west3", displayName: "GCP europe-west3 法兰克福", city: "德国法兰克福", continent: "欧洲", providerHint: .gcp, latitude: 50.1109, longitude: 8.6821),
+
+        // Microsoft Azure（国际版 & 中国版世纪互联）常见机房
+        RegionPreset(id: "azure-eastus", displayName: "Azure East US 弗吉尼亚", city: "美国弗吉尼亚", continent: "北美洲", providerHint: .azure, latitude: 37.3719, longitude: -79.8164),
+        RegionPreset(id: "azure-westus2", displayName: "Azure West US 2 华盛顿", city: "美国华盛顿州", continent: "北美洲", providerHint: .azure, latitude: 47.2330, longitude: -119.8520),
+        RegionPreset(id: "azure-eastasia", displayName: "Azure East Asia 中国香港", city: "中国香港", continent: "亚洲", providerHint: .azure, latitude: 22.2670, longitude: 114.1880),
+        RegionPreset(id: "azure-southeastasia", displayName: "Azure Southeast Asia 新加坡", city: "新加坡", continent: "亚洲", providerHint: .azure, latitude: 1.2830, longitude: 103.8330),
+        RegionPreset(id: "azure-japaneast", displayName: "Azure Japan East 东京", city: "日本东京", continent: "亚洲", providerHint: .azure, latitude: 35.6800, longitude: 139.7700),
+        RegionPreset(id: "azure-westeurope", displayName: "Azure West Europe 荷兰", city: "荷兰阿姆斯特丹", continent: "欧洲", providerHint: .azure, latitude: 52.3667, longitude: 4.9000),
+        RegionPreset(id: "azure-chinaeast2", displayName: "Azure 中国东部 2 上海（世纪互联）", city: "中国上海", continent: "亚洲", providerHint: .azure, latitude: 31.2304, longitude: 121.4737),
+        RegionPreset(id: "azure-chinanorth3", displayName: "Azure 中国北部 3 河北（世纪互联）", city: "中国河北", continent: "亚洲", providerHint: .azure, latitude: 40.8244, longitude: 114.8875),
 
         // 阿里云常见机房
         RegionPreset(id: "aliyun-hk", displayName: "阿里云 中国香港", city: "中国香港", continent: "亚洲", providerHint: .aliyun, latitude: 22.3193, longitude: 114.1694),
@@ -362,6 +380,85 @@ struct RegionPreset: Identifiable, Hashable, Sendable {
         return ("\(prefix) \(key)", 30.2741, 120.1551)
     }
 
+    private static let azureRegionMap: [String: BilingualRegionEntry] = [
+        // Azure China (世纪互联 21Vianet)
+        "chinaeast": .init(zh: "Azure 中国东部 上海", en: "Azure China East Shanghai", latitude: 31.2304, longitude: 121.4737),
+        "chinaeast2": .init(zh: "Azure 中国东部 2 上海", en: "Azure China East 2 Shanghai", latitude: 31.2304, longitude: 121.4737),
+        "chinaeast3": .init(zh: "Azure 中国东部 3 南通", en: "Azure China East 3 Nantong", latitude: 31.9802, longitude: 120.8943),
+        "chinanorth": .init(zh: "Azure 中国北部 北京", en: "Azure China North Beijing", latitude: 39.9042, longitude: 116.4074),
+        "chinanorth2": .init(zh: "Azure 中国北部 2 北京", en: "Azure China North 2 Beijing", latitude: 39.9042, longitude: 116.4074),
+        "chinanorth3": .init(zh: "Azure 中国北部 3 河北", en: "Azure China North 3 Hebei", latitude: 40.8244, longitude: 114.8875),
+
+        // Azure Global - Americas
+        "eastus": .init(zh: "Azure East US 弗吉尼亚", en: "Azure East US Virginia", latitude: 37.3719, longitude: -79.8164),
+        "eastus2": .init(zh: "Azure East US 2 弗吉尼亚", en: "Azure East US 2 Virginia", latitude: 36.6681, longitude: -78.3889),
+        "westus": .init(zh: "Azure West US 加州", en: "Azure West US California", latitude: 37.7830, longitude: -122.4170),
+        "westus2": .init(zh: "Azure West US 2 华盛顿", en: "Azure West US 2 Washington", latitude: 47.2330, longitude: -119.8520),
+        "westus3": .init(zh: "Azure West US 3 凤凰城", en: "Azure West US 3 Phoenix", latitude: 33.4484, longitude: -112.0740),
+        "centralus": .init(zh: "Azure Central US 爱荷华", en: "Azure Central US Iowa", latitude: 41.5908, longitude: -93.6208),
+        "northcentralus": .init(zh: "Azure North Central US 伊利诺伊", en: "Azure North Central US Illinois", latitude: 41.8819, longitude: -87.6278),
+        "southcentralus": .init(zh: "Azure South Central US 德克萨斯", en: "Azure South Central US Texas", latitude: 29.4167, longitude: -98.5000),
+        "westcentralus": .init(zh: "Azure West Central US 怀俄明", en: "Azure West Central US Wyoming", latitude: 40.8900, longitude: -110.2340),
+        "canadacentral": .init(zh: "Azure 多伦多", en: "Azure Canada Central", latitude: 43.6532, longitude: -79.3832),
+        "canadaeast": .init(zh: "Azure 魁北克", en: "Azure Canada East", latitude: 46.8170, longitude: -71.2170),
+        "brazilsouth": .init(zh: "Azure 圣保罗", en: "Azure Brazil South", latitude: -23.5500, longitude: -46.6330),
+        "mexicocentral": .init(zh: "Azure 墨西哥中部", en: "Azure Mexico Central", latitude: 20.5888, longitude: -100.3899),
+
+        // Azure Global - Europe
+        "uksouth": .init(zh: "Azure 英国南部 伦敦", en: "Azure UK South London", latitude: 51.5074, longitude: -0.1278),
+        "ukwest": .init(zh: "Azure 英国西部 卡迪夫", en: "Azure UK West Cardiff", latitude: 51.4816, longitude: -3.1791),
+        "westeurope": .init(zh: "Azure 西欧 荷兰", en: "Azure West Europe Netherlands", latitude: 52.3667, longitude: 4.9000),
+        "northeurope": .init(zh: "Azure 北欧 爱尔兰", en: "Azure North Europe Ireland", latitude: 53.3478, longitude: -6.2597),
+        "francecentral": .init(zh: "Azure 法国中部 巴黎", en: "Azure France Central Paris", latitude: 48.8566, longitude: 2.3522),
+        "germanywestcentral": .init(zh: "Azure 德国法兰克福", en: "Azure Germany West Central", latitude: 50.1109, longitude: 8.6821),
+        "switzerlandnorth": .init(zh: "Azure 瑞士苏黎世", en: "Azure Switzerland North", latitude: 47.3769, longitude: 8.5417),
+        "swedencentral": .init(zh: "Azure 瑞典中部", en: "Azure Sweden Central", latitude: 60.6749, longitude: 17.1413),
+        "norwayeast": .init(zh: "Azure 挪威奥斯陆", en: "Azure Norway East", latitude: 59.9139, longitude: 10.7522),
+        "polandcentral": .init(zh: "Azure 波兰华沙", en: "Azure Poland Central", latitude: 52.2297, longitude: 21.0122),
+        "italynorth": .init(zh: "Azure 意大利米兰", en: "Azure Italy North", latitude: 45.4642, longitude: 9.1900),
+        "spaincentral": .init(zh: "Azure 西班牙马德里", en: "Azure Spain Central", latitude: 40.4168, longitude: -3.7038),
+
+        // Azure Global - Asia Pacific & Middle East & Africa
+        "eastasia": .init(zh: "Azure 东亚 中国香港", en: "Azure East Asia Hong Kong", latitude: 22.2670, longitude: 114.1880),
+        "southeastasia": .init(zh: "Azure 东南亚 新加坡", en: "Azure Southeast Asia Singapore", latitude: 1.2830, longitude: 103.8330),
+        "japaneast": .init(zh: "Azure 日本东部 东京", en: "Azure Japan East Tokyo", latitude: 35.6800, longitude: 139.7700),
+        "japanwest": .init(zh: "Azure 日本西部 大阪", en: "Azure Japan West Osaka", latitude: 34.6939, longitude: 135.5022),
+        "koreacentral": .init(zh: "Azure 韩国首尔", en: "Azure Korea Central Seoul", latitude: 37.5665, longitude: 126.9780),
+        "koreasouth": .init(zh: "Azure 韩国釜山", en: "Azure Korea South Busan", latitude: 35.1796, longitude: 129.0756),
+        "australiaeast": .init(zh: "Azure 澳大利亚悉尼", en: "Azure Australia East Sydney", latitude: -33.8600, longitude: 151.2094),
+        "australiasoutheast": .init(zh: "Azure 澳大利亚墨尔本", en: "Azure Australia Southeast Melbourne", latitude: -37.8136, longitude: 144.9631),
+        "centralindia": .init(zh: "Azure 印度浦那", en: "Azure Central India Pune", latitude: 18.5204, longitude: 73.8567),
+        "southindia": .init(zh: "Azure 印度金奈", en: "Azure South India Chennai", latitude: 13.0827, longitude: 80.2707),
+        "westindia": .init(zh: "Azure 印度孟买", en: "Azure West India Mumbai", latitude: 19.0760, longitude: 72.8777),
+        "indonesiacentral": .init(zh: "Azure 印尼雅加达", en: "Azure Indonesia Central", latitude: -6.2088, longitude: 106.8456),
+        "malaysiawest": .init(zh: "Azure 马来西亚吉隆坡", en: "Azure Malaysia West", latitude: 3.1390, longitude: 101.6869),
+        "newzealandnorth": .init(zh: "Azure 新西兰奥克兰", en: "Azure New Zealand North", latitude: -36.8485, longitude: 174.7633),
+        "uaenorth": .init(zh: "Azure 阿联酋迪拜", en: "Azure UAE North Dubai", latitude: 25.2667, longitude: 55.3167),
+        "qatarcentral": .init(zh: "Azure 卡塔尔多哈", en: "Azure Qatar Central", latitude: 25.2854, longitude: 51.5310),
+        "israelcentral": .init(zh: "Azure 以色列中部", en: "Azure Israel Central", latitude: 32.0853, longitude: 34.7818),
+        "southafricanorth": .init(zh: "Azure 南非约翰内斯堡", en: "Azure South Africa North", latitude: -26.2041, longitude: 28.0473)
+    ]
+
+    /// 根据 Azure location（如 eastus / eastasia / chinaeast2 / "China East 2"）匹配精确坐标
+    static func azureCoordinate(
+        for location: String,
+        environment: AzureCloudEnvironment = .global
+    ) -> (regionName: String, latitude: Double, longitude: Double) {
+        let normalized = location
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: "-", with: "")
+            .replacingOccurrences(of: "_", with: "")
+        if let hit = azureRegionMap[normalized] {
+            return (hit.localizedName, hit.latitude, hit.longitude)
+        }
+        let fallbackLat = environment == .china ? 31.2304 : 37.3719
+        let fallbackLon = environment == .china ? 121.4737 : -79.8164
+        let clean = location.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ("Azure \(clean.isEmpty ? environment.shortLabel : clean)", fallbackLat, fallbackLon)
+    }
+
     // MARK: - 历史已存位置名称的双语实时本地化（兼容已持久化节点）
 
     private static let exactRegionMaps: (zhToEn: [String: String], enToZh: [String: String]) = {
@@ -388,6 +485,7 @@ struct RegionPreset: Identifiable, Hashable, Sendable {
         }
         for entry in awsRegionMap.values { register(zh: entry.zh, en: entry.en) }
         for entry in gcpRegionMap.values { register(zh: entry.zh, en: entry.en) }
+        for entry in azureRegionMap.values { register(zh: entry.zh, en: entry.en) }
         for entry in aliyunRegionMap.values { register(zh: entry.zh, en: entry.en) }
         for entry in vultrRegionMap.values { register(zh: entry.zh, en: entry.en) }
 

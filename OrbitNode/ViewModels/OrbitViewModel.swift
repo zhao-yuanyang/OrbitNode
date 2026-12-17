@@ -69,6 +69,8 @@ struct PersistedGlobeCamera: Codable, Equatable, Sendable {
 
 @MainActor
 final class OrbitViewModel: ObservableObject {
+    enum DrawerPosition: Int { case compact, preview, expanded }
+
     static let fullGlobeDistance: Double = 40_000_000
     static let minOverviewDistance: Double = 8_000_000
 
@@ -79,7 +81,9 @@ final class OrbitViewModel: ObservableObject {
         pitch: 0
     )
 
-    static let defaultCameraStorageKey = "com.orbitnode.lastGlobeCamera"
+    nonisolated static let defaultCameraStorageKey = "com.orbitnode.lastGlobeCamera"
+    nonisolated static let defaultUserLocationModeKey = "com.orbitnode.userLocationMode"
+    nonisolated static let defaultUserLocationSnapshotKey = "com.orbitnode.userLocationSnapshot"
 
     @Published private(set) var servers: [ServerNode] = []
     @Published private(set) var probeRecords: [UUID: ProbeRecord] = [:]
@@ -89,35 +93,57 @@ final class OrbitViewModel: ObservableObject {
     @Published var isProbingAll: Bool = false
     @Published var isRelocatingAll: Bool = false
     @Published var relocatingServerID: UUID?
-    @Published var isDrawerExpanded: Bool = false
+    @Published var drawerPosition: DrawerPosition = .preview
     @Published var toastItem: ToastItem?
+
+    // 用户自身地理位置（iPhone GPS 或本机公网 IP）
+    @Published private(set) var userLocationMode: UserLocationMode = .off
+    @Published private(set) var userLocation: UserLocationSnapshot?
+    @Published private(set) var isLocatingUser: Bool = false
+    @Published var userLocationError: String?
+    @Published var isUserLocationPermissionDenied: Bool = false
 
     private let storageService: ServerStorageService
     private let probeService: TCPProbing
     private let geoLocator: IPGeoLocating
+    private let deviceLocationProvider: DeviceLocationProviding
     private let userDefaults: UserDefaults
     private let cameraStorageKey: String
     private var latestObservedCamera: PersistedGlobeCamera?
     private var cameraSaveTask: Task<Void, Never>?
     private var globalProbeTask: Task<Void, Never>?
     private var singleProbeTasks: [UUID: Task<Void, Never>] = [:]
+    private var userLocationTask: Task<Void, Never>?
+    private var userLocationGeneration: UInt64 = 0
     private var toastDismissTask: Task<Void, Never>?
 
     init(
         storageService: ServerStorageService = ServerStorageService(),
         probeService: TCPProbing = TCPProbeService(),
         geoLocator: IPGeoLocating = IPGeoLocationService(),
+        deviceLocationProvider: DeviceLocationProviding = CoreLocationService(),
         userDefaults: UserDefaults = .standard,
         cameraStorageKey: String = OrbitViewModel.defaultCameraStorageKey
     ) {
         self.storageService = storageService
         self.probeService = probeService
         self.geoLocator = geoLocator
+        self.deviceLocationProvider = deviceLocationProvider
         self.userDefaults = userDefaults
         self.cameraStorageKey = cameraStorageKey
 
         let loadedServers = storageService.loadInitialServers()
         self.servers = loadedServers
+
+        if let rawMode = userDefaults.string(forKey: Self.defaultUserLocationModeKey),
+           let savedMode = UserLocationMode(rawValue: rawMode) {
+            self.userLocationMode = savedMode
+            if savedMode != .off,
+               let snapshot = Self.loadUserLocation(from: userDefaults),
+               snapshot.isValid {
+                self.userLocation = snapshot
+            }
+        }
 
         if let savedCamera = Self.loadPersistedCamera(from: userDefaults, key: cameraStorageKey) {
             self.latestObservedCamera = savedCamera
@@ -446,7 +472,7 @@ final class OrbitViewModel: ObservableObject {
         recordObservedCamera(targetCamera, persistImmediately: true)
         withAnimation(.easeInOut(duration: 0.95)) {
             cameraPosition = .camera(targetCamera)
-            isDrawerExpanded = false
+            drawerPosition = .compact
         }
         if openDetail {
             selectedServerID = server.id
@@ -461,6 +487,139 @@ final class OrbitViewModel: ObservableObject {
         withAnimation(.easeInOut(duration: 0.85)) {
             cameraPosition = .camera(targetCamera)
         }
+    }
+
+    func focusOnUserLocation() {
+        guard let userLocation else { return }
+        HapticService.impact(.light)
+        let targetCamera = MapCamera(
+            centerCoordinate: userLocation.coordinate,
+            distance: 4_200_000,
+            heading: 0,
+            pitch: 32
+        )
+        recordObservedCamera(targetCamera, persistImmediately: true)
+        withAnimation(.easeInOut(duration: 0.9)) {
+            cameraPosition = .camera(targetCamera)
+            drawerPosition = .compact
+        }
+    }
+
+    // MARK: - 用户自身地理位置（iPhone GPS / 本机公网 IP）
+
+    func setUserLocationMode(_ mode: UserLocationMode, focusOnGlobe: Bool = false, autoRefresh: Bool = true) {
+        userLocationTask?.cancel()
+        userLocationTask = nil
+        userLocationGeneration &+= 1
+        userLocationMode = mode
+        userDefaults.set(mode.rawValue, forKey: Self.defaultUserLocationModeKey)
+        userLocationError = nil
+        isUserLocationPermissionDenied = false
+
+        if mode == .off {
+            isLocatingUser = false
+            userLocation = nil
+            userDefaults.removeObject(forKey: Self.defaultUserLocationSnapshotKey)
+            return
+        }
+
+        guard autoRefresh else { return }
+        userLocationTask = Task { [weak self] in
+            await self?.refreshUserLocation(focusOnGlobe: focusOnGlobe, showSuccessToast: true)
+        }
+    }
+
+    func refreshUserLocationIfNeeded(maxAgeSeconds: TimeInterval = 900) async {
+        guard userLocationMode != .off, !isLocatingUser else { return }
+        if let existing = userLocation,
+           existing.source == (userLocationMode == .deviceGPS ? .deviceGPS : .localIP),
+           Date().timeIntervalSince(existing.updatedAt) < maxAgeSeconds {
+            return
+        }
+        await refreshUserLocation(focusOnGlobe: false, showSuccessToast: false)
+    }
+
+    func refreshUserLocation(focusOnGlobe: Bool = false, showSuccessToast: Bool = true) async {
+        let activeMode = userLocationMode
+        guard activeMode != .off else { return }
+
+        userLocationGeneration &+= 1
+        let generation = userLocationGeneration
+        isLocatingUser = true
+        userLocationError = nil
+        isUserLocationPermissionDenied = false
+        defer {
+            if userLocationGeneration == generation {
+                isLocatingUser = false
+            }
+        }
+
+        do {
+            let snapshot: UserLocationSnapshot
+            switch activeMode {
+            case .off:
+                return
+            case .deviceGPS:
+                snapshot = try await deviceLocationProvider.requestCurrentLocation()
+            case .localIP:
+                let geo = try await geoLocator.locateCurrentDeviceIP()
+                snapshot = UserLocationSnapshot(
+                    latitude: geo.latitude,
+                    longitude: geo.longitude,
+                    regionName: RegionPreset.localizeRegionName(geo.displayRegionName),
+                    source: .localIP,
+                    ipAddress: geo.resolvedIP.isEmpty ? nil : geo.resolvedIP,
+                    isp: geo.isp,
+                    accuracyMeters: nil,
+                    updatedAt: Date()
+                )
+            }
+
+            guard !Task.isCancelled, userLocationGeneration == generation, userLocationMode == activeMode else { return }
+            userLocation = snapshot
+            saveUserLocation(snapshot)
+            if focusOnGlobe {
+                focusOnUserLocation()
+            }
+            if showSuccessToast {
+                HapticService.notification(.success)
+                showToast(
+                    L10n.tr("location.toast.updated", snapshot.localizedRegionName),
+                    icon: snapshot.source.symbolName,
+                    tint: .accentColor
+                )
+            }
+        } catch is CancellationError {
+            return
+        } catch let err as UserLocationError {
+            guard !Task.isCancelled, userLocationGeneration == generation, userLocationMode == activeMode else { return }
+            if err == .permissionDenied {
+                isUserLocationPermissionDenied = true
+            }
+            userLocationError = err.localizedDescription
+            if showSuccessToast {
+                HapticService.notification(.error)
+                showToast(err.localizedDescription, icon: "location.slash.fill", tint: .orange)
+            }
+        } catch {
+            guard !Task.isCancelled, userLocationGeneration == generation, userLocationMode == activeMode else { return }
+            userLocationError = error.localizedDescription
+            if showSuccessToast {
+                HapticService.notification(.error)
+                showToast(error.localizedDescription, icon: "exclamationmark.triangle.fill", tint: .orange)
+            }
+        }
+    }
+
+    private func saveUserLocation(_ snapshot: UserLocationSnapshot) {
+        if let data = try? JSONEncoder().encode(snapshot) {
+            userDefaults.set(data, forKey: Self.defaultUserLocationSnapshotKey)
+        }
+    }
+
+    private static func loadUserLocation(from defaults: UserDefaults) -> UserLocationSnapshot? {
+        guard let data = defaults.data(forKey: Self.defaultUserLocationSnapshotKey) else { return nil }
+        return try? JSONDecoder().decode(UserLocationSnapshot.self, from: data)
     }
 
     // MARK: - TCP 连通性探测
@@ -515,7 +674,7 @@ final class OrbitViewModel: ObservableObject {
                     self.showToast(
                         L10n.tr("toast.probe_all_done", self.onlineCount, self.totalCount),
                         icon: "antenna.radiowaves.left.and.right",
-                        tint: Color(red: 0.22, green: 0.74, blue: 0.97)
+                        tint: .accentColor
                     )
                 }
             }
@@ -613,7 +772,7 @@ final class OrbitViewModel: ObservableObject {
         }
         persistServers()
         HapticService.notification(.success)
-        showToast(L10n.tr("toast.cleared_samples", removedIDs.count), icon: "sparkles", tint: .cyan)
+        showToast(L10n.tr("toast.cleared_samples", removedIDs.count), icon: "sparkles", tint: .accentColor)
     }
 
     func restoreSampleServers() {
@@ -623,7 +782,7 @@ final class OrbitViewModel: ObservableObject {
         persistServers()
         HapticService.notification(.success)
         resetGlobeCamera()
-        showToast(L10n.tr("toast.restored_samples", samples.count), icon: "globe.americas.fill", tint: .cyan)
+        showToast(L10n.tr("toast.restored_samples", samples.count), icon: "globe.americas.fill", tint: .accentColor)
     }
 
     // MARK: - JSON 导入与导出
@@ -640,7 +799,7 @@ final class OrbitViewModel: ObservableObject {
         let json = exportServersJSON()
         UIPasteboard.general.string = json
         HapticService.notification(.success)
-        showToast(L10n.tr("toast.copied_json", servers.count), icon: "doc.on.doc.fill", tint: .cyan)
+        showToast(L10n.tr("toast.copied_json", servers.count), icon: "doc.on.doc.fill", tint: .accentColor)
     }
 
     func previewImportJSON(_ rawText: String) -> Result<[ServerNode], Error> {
@@ -769,7 +928,7 @@ final class OrbitViewModel: ObservableObject {
             showToast(
                 L10n.tr("toast.relocated_one", localizedRegion),
                 icon: "location.fill",
-                tint: Color(red: 0.22, green: 0.74, blue: 0.97)
+                tint: .accentColor
             )
         } catch {
             HapticService.notification(.error)
@@ -829,7 +988,7 @@ final class OrbitViewModel: ObservableObject {
         showToast(
             L10n.tr("toast.relocated_all", resolvedMap.count, snapshot.count),
             icon: "location.fill",
-            tint: Color(red: 0.22, green: 0.74, blue: 0.97)
+            tint: .accentColor
         )
     }
 
@@ -838,13 +997,13 @@ final class OrbitViewModel: ObservableObject {
     func copyIPAddress(of server: ServerNode) {
         UIPasteboard.general.string = server.ipAddress
         HapticService.notification(.success)
-        showToast(L10n.tr("toast.copied_ip", server.ipAddress), icon: "doc.on.doc.fill", tint: .cyan)
+        showToast(L10n.tr("toast.copied_ip", server.ipAddress), icon: "doc.on.doc.fill", tint: .accentColor)
     }
 
     func showToast(
         _ message: String,
         icon: String = "checkmark.circle.fill",
-        tint: Color = Color(red: 0.13, green: 0.80, blue: 0.45)
+        tint: Color = .accentColor
     ) {
         toastDismissTask?.cancel()
         withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {

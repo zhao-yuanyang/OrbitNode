@@ -2,9 +2,9 @@
 
 **English** | [简体中文](README_zh.md)
 
-**OrbitNode** is a native iOS 17.0+ SwiftUI + MapKit application that visualizes your global VPS and cloud servers on an interactive 3D satellite Earth — complete with live TCP latency probes, RFC 8805-aware public IP geolocation, renewal reminders, and native multi-cloud billing & instance sync for **GCP, DigitalOcean, Vultr, AWS, and Alibaba Cloud**.
+**OrbitNode** is a native iOS 17.0+ SwiftUI + MapKit application that visualizes your global VPS and cloud servers on an interactive 3D satellite Earth — complete with live TCP latency probes, public IP & iPhone GPS user location, renewal reminders, and native multi-cloud billing & instance sync for **AWS, GCP, Microsoft Azure (Global & China 21Vianet), Alibaba Cloud, DigitalOcean, and Vultr**.
 
-- **Zero Third-Party Dependencies**: Built exclusively with Apple native frameworks (`SwiftUI`, `MapKit`, `Network`, `CryptoKit`, `Security`, `Foundation`, `UIKit`) — opens and compiles in Xcode out of the box.
+- **Zero Third-Party Dependencies**: Built exclusively with Apple native frameworks (`SwiftUI`, `MapKit`, `CoreLocation`, `Network`, `CryptoKit`, `Security`, `Foundation`, `UIKit`) — opens and compiles in Xcode out of the box.
 - **Free Apple ID Self-Signing Compatible**: Requires no paid Apple Developer entitlements (no Push Notifications, CloudKit, or App Groups).
 - **Bilingual UI (`en` & `zh-Hans`)**: Automatically follows your iPhone system language, with an instant in-app switcher (`Follow System` / `简体中文` / `English`).
 - **Local-Only Privacy**: Server data is stored locally as JSON on your device; cloud API tokens and private keys are encrypted in iOS **Keychain** and are never exported in JSON backups.
@@ -13,18 +13,20 @@
 
 ## Features
 
-- **Interactive 3D Satellite Globe**: Built on `MapKit` realistic elevation imagery (`.imagery(elevation: .realistic)`) with free pan/rotation, pinch zoom, double-tap focus, smooth fly-to node focusing, and one-tap global camera reset. Status dots anchor strictly by their geometric center to exact latitude/longitude coordinates with zero drift during selection animations.
-- **RFC 8805 Cloud Geofeed-Aware IP Geolocation**: Auto-locate any public IP or hostname to coordinates and city/region using a multi-source HTTPS zero-key fallback chain (`ipinfo.io` → `api.ipapi.is` → `ipwho.is` → `get.geojs.io`) that accurately resolves cloud IPs (such as GCP `us-west1` The Dalles, Oregon). Includes 45+ built-in cloud region presets and manual coordinate override.
-- **Floating HUD & Pull-Up Server Drawer**: Displays live `Online / Total` counts, one-tap concurrent global TCP probing, quick Cloud Billing access, and a draggable bottom drawer with cloud provider filter chips (`GCP`, `DigitalOcean`, `AWS`, `Vultr`, `Alibaba Cloud`, `Other`).
-- **Native Multi-Cloud Billing & Server Sync**:
+- **Interactive 3D Satellite Globe & X-Style Launch Reveal**: Opens with an X (Twitter)-inspired vector zoom-through reveal into a `MapKit` realistic elevation satellite globe (`.imagery(elevation: .realistic)`) with free pan/rotation, pinch zoom, double-tap focus, smooth fly-to node focusing, and one-tap global camera reset. Status dots anchor strictly by their geometric center to exact latitude/longitude coordinates with zero drift during selection animations.
+- **My Location on the Globe (iPhone GPS & Public IP)**: Mark your current geographic location on the 3D Earth using either **iPhone Location (CoreLocation When-In-Use + reverse geocoding)** or **Local Public IP** (no location permission required). Tap your location beacon to view coordinates, public IP/ISP or GPS accuracy, and great-circle distance to your nearest server node.
+- **Public IP geolocation** for IP addresses and hostnames uses the first valid coordinates from `ipinfo.io` → `api.ipapi.is` → `ipwho.is` → `get.geojs.io`. All four use HTTPS and require no API key. Refresh one server or all servers, or locate instances during cloud sync. Labels include the city, state or province, and country when available. You can also choose from 50+ region presets or edit coordinates manually.
+- **Globe and server drawer** — Check online counts and renewals at the top. The drawer opens with a preview of server addresses, latency and prices. Drag the handle down to see more of the globe or up to filter by provider. Use **Test all** to probe every server or **+** to add one.
+- **Native Multi-Cloud Billing & Server Sync** — The dashboard shows cloud bills separately from local monthly estimates by currency. Expand an unconnected provider to open its credentials or guide.
+  - **AWS**: Native `CryptoKit` SigV4 signing for multi-region free **EC2 + Lightsail** sync, plus manual on-demand **Cost Explorer** queries (excluded from global refresh to avoid unintended `~$0.01/request` charges).
   - **GCP**: One-tap global Compute Engine VM sync (multi-project, free, works without BigQuery) + BigQuery billing export net/gross/credits breakdown via native PKCS#8 → PKCS#1 RSA RS256 JWT + OAuth2.
+  - **Microsoft Azure (Global & China 21Vianet)**: Native Entra ID OAuth2 Client Credentials for both **Azure Global** (`management.azure.com`) and **Azure China 21Vianet** (`management.chinacloudapi.cn`) independently, with free **Cost Management** monthly spend breakdown and free **ARM VM + NIC + Public IP** sync.
+  - **Alibaba Cloud**: Native `CryptoKit` ACS3-HMAC-SHA256 signing for free **BSSOpenApi** monthly bills/balance and multi-region **ECS + SWAS** sync (auto-importing expiry dates for renewal alerts).
   - **DigitalOcean**: Live month-to-date usage, account balance, billing history, and paginated Droplet sync.
   - **Vultr**: Pending charges, balance, billing history, and paginated instance + plan monthly pricing sync.
-  - **AWS**: Native `CryptoKit` SigV4 signing for multi-region free **EC2 + Lightsail** sync, plus manual on-demand **Cost Explorer** queries (excluded from global refresh to avoid unintended `~$0.01/request` charges).
-  - **Alibaba Cloud**: Native `CryptoKit` ACS3-HMAC-SHA256 signing for free **BSSOpenApi** monthly bills/balance and multi-region **ECS + SWAS** sync (auto-importing expiry dates for renewal alerts).
 - **Server Detail Sheet (`.medium` / `.large`)**: Overview & live latency, one-tap copy Public IP (with toast & haptics), one-tap IP location update, CPU/RAM/Disk/monthly traffic specs, billing & `≤ 7`-day renewal alert banner, multi-line notes, and per-node probe/edit/delete controls.
 - **Agentless TCP Connectivity Probing**: Uses `Network.framework` (`NWConnection`) for direct `IP:Port` TCP handshake RTT measurement with a 3-second timeout — no server-side agent required.
-- **JSON Backup & AI-Friendly Batch Import**: First-launch cross-continent sample servers (one-tap clear/reload), one-tap JSON copy/share, copyable AI JSON template, and resilient import supporting Markdown fenced blocks and `YYYY-MM-DD` dates.
+- **JSON backup and import** — Open **Data & Settings → Import & export JSON** to copy, share, preview or import servers. The importer accepts Markdown code blocks and `YYYY-MM-DD` dates. Manage the four sample servers in Settings.
 
 ---
 
@@ -34,8 +36,8 @@ OrbitNode follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH
 
 | Version | Codename | Meaning | Status |
 | :--- | :--- | :--- | :--- |
-| **`v1.0.x`** | **`Kármán`** | The Kármán line (100 km) — initial orbital launch | **Current (`v1.0.1`)** |
-| **`v1.1.x`** | **`Perigee`** | Closest orbital point — polish & efficiency | Planned |
+| **`v1.0.x`** | **`Kármán`** | The Kármán line (100 km) — initial orbital launch | Released (`v1.0.1`) |
+| **`v1.1.x`** | **`Perigee`** | Closest orbital point — polish & efficiency | **Current (`v1.1.0`)** |
 | **`v1.2.x`** | **`Apogee`** | Highest orbital view — expanded insights | Planned |
 | **`v1.3.x`** | **`Helios`** | Sun-synchronous orbit — continuous telemetry | Planned |
 | **`v2.0.x`** | **`Lagrange`** | Next-generation spatial architecture | Future |
@@ -57,14 +59,14 @@ OrbitNode/
 ├── OrbitNode/
 │   ├── OrbitNodeApp.swift          # App entry point (dark mode + bilingual environment)
 │   ├── Models/                     # Codable models, billing DTOs & region coordinate maps
-│   ├── Services/                   # TCP probe, GeoIP, l10n, Keychain & 5 cloud API clients
+│   ├── Services/                   # TCP probe, GeoIP, User Location, l10n, Keychain & 6 cloud API clients
 │   ├── ViewModels/                 # MVVM @MainActor ObservableObjects
 │   ├── Views/                      # 3D globe, drawer, detail, editor, billing, credentials & guide
 │   └── Resources/
 │       ├── Assets.xcassets         # OrbitNode-Minimal 1024x1024 AppIcon & AccentColor
 │       ├── en.lproj/Localizable.strings
 │       └── zh-Hans.lproj/Localizable.strings
-└── OrbitNodeTests/                 # 20 unit tests (crypto signers, parsers, GeoIP, l10n parity)
+└── OrbitNodeTests/                 # 32 unit tests covering launch splash, user location, Azure Global/China, drawer, camera, localization, GeoIP, cloud APIs & storage
 ```
 
 ---
@@ -98,7 +100,7 @@ OrbitNode/
 
 ## Cloud Provider API Setup Guide
 
-> An interactive bilingual setup guide is also built right into the app (**Top Bar Billing Icon -> API Guide** or **Settings -> Cloud API Setup Guide**). Always create **least-privilege read-only** credentials.
+> An interactive bilingual setup guide is also built right into the app (**Top Bar Billing Icon -> API Guide** or **Data & Settings → API setup guide**). Always create **least-privilege read-only** credentials.
 
 ### 1. GCP (Compute Engine VM Sync + BigQuery Net Billing)
 - **Auth**: Service Account JSON (local `Security.framework` PKCS#8 → PKCS#1 RS256 JWT + OAuth2).
@@ -126,6 +128,10 @@ OrbitNode/
 ### 5. Alibaba Cloud (ACS3 · BSS Billing + ECS/SWAS Sync)
 - **Auth**: Read-only RAM AccessKey + native `CryptoKit` **ACS3-HMAC-SHA256** (all endpoints free).
 - **Steps**: Create a read-only RAM user with **`AliyunBSSReadOnlyAccess`**, **`AliyunECSReadOnlyAccess`**, and **`AliyunSWASReadOnlyAccess`**, then save the key and region codes (e.g. `cn-hongkong,ap-southeast-1,cn-hangzhou`). Synced instances automatically populate expiry dates for the 7-day renewal alert.
+
+### 6. Microsoft Azure (Global & China 21Vianet · Cost Management + VM Sync)
+- **Auth**: Microsoft Entra ID Service Principal OAuth2 Client Credentials (`login.microsoftonline.com` for Global, `login.chinacloudapi.cn` for China 21Vianet; all endpoints free).
+- **Steps**: Register an app in Microsoft Entra ID (`portal.azure.com` for Global or `portal.azure.cn` for China 21Vianet), create a Client Secret, and grant only **`Reader`** and **`Cost Management Reader`** on your target subscription(s). Global and China environments can be configured independently in OrbitNode Keychain.
 
 ---
 

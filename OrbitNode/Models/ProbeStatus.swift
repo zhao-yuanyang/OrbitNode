@@ -46,10 +46,10 @@ enum ProbeState: Equatable, Sendable {
 
     var statusColor: Color {
         switch self {
-        case .unknown: return Color(red: 0.58, green: 0.64, blue: 0.72)
-        case .probing: return Color(red: 0.22, green: 0.74, blue: 0.97)
-        case .online: return Color(red: 0.13, green: 0.80, blue: 0.45)
-        case .offline: return Color(red: 0.95, green: 0.29, blue: 0.34)
+        case .unknown: return Color(red: 0.70, green: 0.75, blue: 0.82)
+        case .probing: return Color(red: 0.43, green: 0.78, blue: 1.00)
+        case .online: return .accentColor
+        case .offline: return Color(red: 1.00, green: 0.43, blue: 0.45)
         }
     }
 }

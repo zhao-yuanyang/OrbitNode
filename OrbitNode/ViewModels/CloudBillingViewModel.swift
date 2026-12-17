@@ -10,10 +10,20 @@ final class CloudBillingViewModel: ObservableObject {
     @Published private(set) var isVultrConfigured: Bool = false
     @Published private(set) var isAWSConfigured: Bool = false
     @Published private(set) var isAliyunConfigured: Bool = false
+    @Published private(set) var isAzureGlobalConfigured: Bool = false
+    @Published private(set) var isAzureChinaConfigured: Bool = false
 
     @Published private(set) var gcpClientEmail: String?
     @Published private(set) var awsAccessKeyHint: String?
     @Published private(set) var aliyunAccessKeyHint: String?
+    @Published private(set) var azureGlobalClientHint: String?
+    @Published private(set) var azureChinaClientHint: String?
+    @Published private(set) var azureGlobalTenantId: String = ""
+    @Published private(set) var azureChinaTenantId: String = ""
+    @Published private(set) var azureGlobalClientId: String = ""
+    @Published private(set) var azureChinaClientId: String = ""
+    @Published private(set) var azureGlobalSubscriptions: String = ""
+    @Published private(set) var azureChinaSubscriptions: String = ""
 
     @Published var gcpConfig: GCPBillingConfig
     @Published var awsRegionConfig: AWSRegionConfig
@@ -25,6 +35,8 @@ final class CloudBillingViewModel: ObservableObject {
     @Published private(set) var vultrSummary: VultrBillingSummary?
     @Published private(set) var awsSummary: AWSBillingSummary?
     @Published private(set) var aliyunSummary: AliyunBillingSummary?
+    @Published private(set) var azureGlobalSummary: AzureBillingSummary?
+    @Published private(set) var azureChinaSummary: AzureBillingSummary?
 
     // 加载与同步状态
     @Published private(set) var isLoadingDO: Bool = false
@@ -32,6 +44,8 @@ final class CloudBillingViewModel: ObservableObject {
     @Published private(set) var isLoadingVultr: Bool = false
     @Published private(set) var isLoadingAWS: Bool = false
     @Published private(set) var isLoadingAliyun: Bool = false
+    @Published private(set) var isLoadingAzureGlobal: Bool = false
+    @Published private(set) var isLoadingAzureChina: Bool = false
     @Published private(set) var syncingProvider: CloudProvider?
 
     // 错误消息
@@ -40,6 +54,8 @@ final class CloudBillingViewModel: ObservableObject {
     @Published var vultrErrorMessage: String?
     @Published var awsErrorMessage: String?
     @Published var aliyunErrorMessage: String?
+    @Published var azureGlobalErrorMessage: String?
+    @Published var azureChinaErrorMessage: String?
     @Published var syncErrorByProvider: [CloudProvider: String] = [:]
 
     private let secretStore: SecretStoring
@@ -49,6 +65,7 @@ final class CloudBillingViewModel: ObservableObject {
     private let vultrClient: VultrClient
     private let awsClient: AWSClient
     private let aliyunClient: AliyunClient
+    private let azureClient: AzureClient
     private let geoLocator: IPGeoLocating
     private let userDefaults: UserDefaults
 
@@ -61,6 +78,8 @@ final class CloudBillingViewModel: ObservableObject {
         static let cachedVultr = "com.orbitnode.cachedVultrBillingSummary"
         static let cachedAWS = "com.orbitnode.cachedAWSBillingSummary"
         static let cachedAliyun = "com.orbitnode.cachedAliyunBillingSummary"
+        static let cachedAzureGlobal = "com.orbitnode.cachedAzureGlobalBillingSummary"
+        static let cachedAzureChina = "com.orbitnode.cachedAzureChinaBillingSummary"
     }
 
     init(
@@ -71,6 +90,7 @@ final class CloudBillingViewModel: ObservableObject {
         vultrClient: VultrClient = VultrService(),
         awsClient: AWSClient = AWSService(),
         aliyunClient: AliyunClient = AliyunService(),
+        azureClient: AzureClient = AzureService(),
         geoLocator: IPGeoLocating = IPGeoLocationService(),
         userDefaults: UserDefaults = .standard
     ) {
@@ -81,6 +101,7 @@ final class CloudBillingViewModel: ObservableObject {
         self.vultrClient = vultrClient
         self.awsClient = awsClient
         self.aliyunClient = aliyunClient
+        self.azureClient = azureClient
         self.geoLocator = geoLocator
         self.userDefaults = userDefaults
 
@@ -93,28 +114,39 @@ final class CloudBillingViewModel: ObservableObject {
         self.vultrSummary = Self.loadJSON(VultrBillingSummary.self, key: Keys.cachedVultr, from: userDefaults)
         self.awsSummary = Self.loadJSON(AWSBillingSummary.self, key: Keys.cachedAWS, from: userDefaults)
         self.aliyunSummary = Self.loadJSON(AliyunBillingSummary.self, key: Keys.cachedAliyun, from: userDefaults)
+        self.azureGlobalSummary = Self.loadJSON(AzureBillingSummary.self, key: Keys.cachedAzureGlobal, from: userDefaults)
+        self.azureChinaSummary = Self.loadJSON(AzureBillingSummary.self, key: Keys.cachedAzureChina, from: userDefaults)
 
         reloadCredentialState()
     }
 
     // MARK: - 汇总状态
 
+    var isAzureConfigured: Bool {
+        isAzureGlobalConfigured || isAzureChinaConfigured
+    }
+
+    var isLoadingAzure: Bool {
+        isLoadingAzureGlobal || isLoadingAzureChina
+    }
+
     var isRefreshingAny: Bool {
-        isLoadingDO || isLoadingGCP || isLoadingVultr || isLoadingAWS || isLoadingAliyun
+        isLoadingDO || isLoadingGCP || isLoadingVultr || isLoadingAWS || isLoadingAliyun || isLoadingAzure
     }
 
     var hasAnyConfiguredProvider: Bool {
-        isDigitalOceanConfigured || isGCPComputeConfigured || isVultrConfigured || isAWSConfigured || isAliyunConfigured
+        isDigitalOceanConfigured || isGCPComputeConfigured || isVultrConfigured || isAWSConfigured || isAliyunConfigured || isAzureConfigured
     }
 
     var hasAnyFreeRefreshBillingProvider: Bool {
-        isDigitalOceanConfigured || isGCPBillingConfigured || isVultrConfigured || isAliyunConfigured
+        isDigitalOceanConfigured || isGCPBillingConfigured || isVultrConfigured || isAliyunConfigured || isAzureConfigured
     }
 
     var configuredProviderNames: [String] {
         var list: [String] = []
         if isAWSConfigured { list.append("AWS") }
         if isGCPComputeConfigured { list.append("GCP") }
+        if isAzureConfigured { list.append("Azure") }
         if isAliyunConfigured { list.append(CloudProvider.aliyun.shortCode) }
         if isDigitalOceanConfigured { list.append("DO") }
         if isVultrConfigured { list.append("Vultr") }
@@ -138,6 +170,12 @@ final class CloudBillingViewModel: ObservableObject {
         }
         if let aliyunSummary {
             totals[aliyunSummary.currency.uppercased(), default: 0] += aliyunSummary.monthTotalPretax
+        }
+        if let azureGlobalSummary {
+            totals[azureGlobalSummary.currency.uppercased(), default: 0] += azureGlobalSummary.totalCost
+        }
+        if let azureChinaSummary {
+            totals[azureChinaSummary.currency.uppercased(), default: 0] += azureChinaSummary.totalCost
         }
         return totals
             .map { ($0.key, $0.value) }
@@ -180,6 +218,36 @@ final class CloudBillingViewModel: ObservableObject {
         } else {
             isAliyunConfigured = false
             aliyunAccessKeyHint = nil
+        }
+
+        if let creds = readAzureCredentials(environment: .global),
+           !creds.clientId.isEmpty, !creds.tenantId.isEmpty, !creds.subscriptionIds.isEmpty {
+            isAzureGlobalConfigured = true
+            azureGlobalClientHint = Self.maskKey(creds.clientId)
+            azureGlobalTenantId = creds.tenantId
+            azureGlobalClientId = creds.clientId
+            azureGlobalSubscriptions = creds.subscriptionIdsCSV
+        } else {
+            isAzureGlobalConfigured = false
+            azureGlobalClientHint = nil
+            azureGlobalTenantId = ""
+            azureGlobalClientId = ""
+            azureGlobalSubscriptions = ""
+        }
+
+        if let creds = readAzureCredentials(environment: .china),
+           !creds.clientId.isEmpty, !creds.tenantId.isEmpty, !creds.subscriptionIds.isEmpty {
+            isAzureChinaConfigured = true
+            azureChinaClientHint = Self.maskKey(creds.clientId)
+            azureChinaTenantId = creds.tenantId
+            azureChinaClientId = creds.clientId
+            azureChinaSubscriptions = creds.subscriptionIdsCSV
+        } else {
+            isAzureChinaConfigured = false
+            azureChinaClientHint = nil
+            azureChinaTenantId = ""
+            azureChinaClientId = ""
+            azureChinaSubscriptions = ""
         }
     }
 
@@ -323,6 +391,60 @@ final class CloudBillingViewModel: ObservableObject {
         reloadCredentialState()
     }
 
+    func saveAzureCredentials(
+        environment: AzureCloudEnvironment,
+        tenantId: String,
+        clientId: String,
+        clientSecret: String,
+        subscriptionIdsCSV: String
+    ) throws {
+        let existing = readAzureCredentials(environment: environment)
+        let resolvedTenant = tenantId.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedClient = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
+        let inputSecret = clientSecret.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedSecret = inputSecret.isEmpty ? (existing?.clientSecret ?? "") : inputSecret
+        let resolvedSubs = subscriptionIdsCSV.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !resolvedTenant.isEmpty, !resolvedClient.isEmpty, !resolvedSecret.isEmpty else {
+            throw AzureError.missingCredentials
+        }
+
+        let creds = AzureCredentials(
+            environment: environment,
+            tenantId: resolvedTenant,
+            clientId: resolvedClient,
+            clientSecret: resolvedSecret,
+            subscriptionIdsCSV: resolvedSubs
+        )
+        guard !creds.subscriptionIds.isEmpty else {
+            throw AzureError.invalidSubscriptionIds
+        }
+
+        let encoded = try JSONEncoder().encode(creds)
+        try secretStore.saveSecret(String(decoding: encoded, as: UTF8.self), account: environment.keychainAccount)
+        switch environment {
+        case .global: azureGlobalErrorMessage = nil
+        case .china: azureChinaErrorMessage = nil
+        }
+        reloadCredentialState()
+    }
+
+    func clearAzureCredentials(environment: AzureCloudEnvironment) {
+        secretStore.deleteSecret(account: environment.keychainAccount)
+        switch environment {
+        case .global:
+            azureGlobalSummary = nil
+            azureGlobalErrorMessage = nil
+            userDefaults.removeObject(forKey: Keys.cachedAzureGlobal)
+        case .china:
+            azureChinaSummary = nil
+            azureChinaErrorMessage = nil
+            userDefaults.removeObject(forKey: Keys.cachedAzureChina)
+        }
+        syncErrorByProvider[.azure] = nil
+        reloadCredentialState()
+    }
+
     // MARK: - 拉取账单（全局一键刷新跳过收费的 AWS Cost Explorer，AWS 保留独立手动查询按钮）
 
     func refreshAllFreeBilling() async {
@@ -331,12 +453,70 @@ final class CloudBillingViewModel: ObservableObject {
         let gcpReady = isGCPBillingConfigured
         let vultrReady = isVultrConfigured
         let aliyunReady = isAliyunConfigured
+        let azureGlobalReady = isAzureGlobalConfigured
+        let azureChinaReady = isAzureChinaConfigured
 
         async let t1: Void = { if doReady { await self.refreshDigitalOceanBilling() } }()
         async let t2: Void = { if gcpReady { await self.refreshGCPBilling() } }()
         async let t3: Void = { if vultrReady { await self.refreshVultrBilling() } }()
         async let t4: Void = { if aliyunReady { await self.refreshAliyunBilling() } }()
-        _ = await (t1, t2, t3, t4)
+        async let t5: Void = { if azureGlobalReady { await self.refreshAzureBilling(environment: .global) } }()
+        async let t6: Void = { if azureChinaReady { await self.refreshAzureBilling(environment: .china) } }()
+        _ = await (t1, t2, t3, t4, t5, t6)
+    }
+
+    func refreshAllAzureBilling() async {
+        reloadCredentialState()
+        let globalReady = isAzureGlobalConfigured
+        let chinaReady = isAzureChinaConfigured
+        async let t1: Void = { if globalReady { await self.refreshAzureBilling(environment: .global) } }()
+        async let t2: Void = { if chinaReady { await self.refreshAzureBilling(environment: .china) } }()
+        _ = await (t1, t2)
+    }
+
+    func refreshAzureBilling(environment: AzureCloudEnvironment) async {
+        guard let creds = readAzureCredentials(environment: environment) else {
+            let msg = AzureError.missingCredentials.localizedDescription
+            switch environment {
+            case .global: azureGlobalErrorMessage = msg
+            case .china: azureChinaErrorMessage = msg
+            }
+            return
+        }
+
+        switch environment {
+        case .global:
+            isLoadingAzureGlobal = true
+            azureGlobalErrorMessage = nil
+        case .china:
+            isLoadingAzureChina = true
+            azureChinaErrorMessage = nil
+        }
+        defer {
+            switch environment {
+            case .global: isLoadingAzureGlobal = false
+            case .china: isLoadingAzureChina = false
+            }
+        }
+
+        do {
+            let summary = try await azureClient.fetchCurrentMonthBilling(credentials: creds)
+            switch environment {
+            case .global:
+                azureGlobalSummary = summary
+                Self.saveJSON(summary, key: Keys.cachedAzureGlobal, to: userDefaults)
+            case .china:
+                azureChinaSummary = summary
+                Self.saveJSON(summary, key: Keys.cachedAzureChina, to: userDefaults)
+            }
+            HapticService.notification(.success)
+        } catch {
+            switch environment {
+            case .global: azureGlobalErrorMessage = error.localizedDescription
+            case .china: azureChinaErrorMessage = error.localizedDescription
+            }
+            HapticService.notification(.error)
+        }
     }
 
     func refreshDigitalOceanBilling() async {
@@ -486,6 +666,34 @@ final class CloudBillingViewModel: ObservableObject {
                 }
                 fetched = try await aliyunClient.fetchInstances(credentials: creds, regions: aliyunRegionConfig.regionList)
 
+            case .azure:
+                let configuredCreds = [
+                    readAzureCredentials(environment: .global),
+                    readAzureCredentials(environment: .china)
+                ].compactMap { $0 }
+                guard !configuredCreds.isEmpty else {
+                    throw AzureError.missingCredentials
+                }
+                var combined: [ServerNode] = []
+                var lastError: Error?
+                for creds in configuredCreds {
+                    do {
+                        let nodes = try await azureClient.fetchInstances(credentials: creds)
+                        combined.append(contentsOf: nodes)
+                    } catch AzureError.emptyInstances {
+                        lastError = AzureError.emptyInstances
+                    } catch {
+                        if configuredCreds.count == 1 {
+                            throw error
+                        }
+                        lastError = error
+                    }
+                }
+                if combined.isEmpty {
+                    throw lastError ?? AzureError.emptyInstances
+                }
+                fetched = combined
+
             case .other:
                 return nil
             }
@@ -561,7 +769,7 @@ final class CloudBillingViewModel: ObservableObject {
     }
 
     static func extractCloudInstanceTag(from notes: String) -> String? {
-        let pattern = #"(DO Droplet #\d+|GCP VM #\d+|Vultr #[A-Za-z0-9\-]+|AWS EC2 #[A-Za-z0-9\-]+|AWS Lightsail #[^|]+|Aliyun ECS #[A-Za-z0-9\-]+|Aliyun SWAS #[A-Za-z0-9\-]+)"#
+        let pattern = #"(DO Droplet #\d+|GCP VM #\d+|Vultr #[A-Za-z0-9\-]+|AWS EC2 #[A-Za-z0-9\-]+|AWS Lightsail #[^|]+|Aliyun ECS #[A-Za-z0-9\-]+|Aliyun SWAS #[A-Za-z0-9\-]+|Azure CN VM #[A-Za-z0-9\-]+|Azure VM #[A-Za-z0-9\-]+)"#
         guard let range = notes.range(of: pattern, options: .regularExpression) else {
             return nil
         }
@@ -569,6 +777,11 @@ final class CloudBillingViewModel: ObservableObject {
     }
 
     // MARK: - 辅助读写
+
+    private func readAzureCredentials(environment: AzureCloudEnvironment) -> AzureCredentials? {
+        guard let raw = secretStore.readSecret(account: environment.keychainAccount) else { return nil }
+        return try? JSONDecoder().decode(AzureCredentials.self, from: Data(raw.utf8))
+    }
 
     private func readAWSCredentials() -> AWSCredentials? {
         guard let raw = secretStore.readSecret(account: SecretAccount.awsCredentialsJSON) else { return nil }

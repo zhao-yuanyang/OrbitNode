@@ -27,6 +27,8 @@ enum SecretAccount {
     static let vultrAPIKey = "vultr_api_key"
     static let awsCredentialsJSON = "aws_credentials_json"
     static let aliyunCredentialsJSON = "aliyun_credentials_json"
+    static let azureGlobalCredentialsJSON = "azure_global_credentials_json"
+    static let azureChinaCredentialsJSON = "azure_china_credentials_json"
 }
 
 struct KeychainService: SecretStoring, Sendable {

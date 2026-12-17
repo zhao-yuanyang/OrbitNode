@@ -7,7 +7,7 @@ This file defines the architecture, hard engineering constraints, subtle pitfall
 ## 1. Non-Negotiable Constraints
 
 1. **Platform & Orientation**: iOS 17.0+ (`IPHONEOS_DEPLOYMENT_TARGET = 17.0`), iPhone portrait only (`TARGETED_DEVICE_FAMILY = 1`, `UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait`).
-2. **Zero Third-Party Dependencies**: Use **only Apple native frameworks** (`SwiftUI`, `MapKit`, `Network`, `CryptoKit`, `Security`, `Foundation`, `UIKit`, `Darwin`). Never introduce CocoaPods, Carthage, or external Swift Package Manager dependencies.
+2. **Zero Third-Party Dependencies**: Use **only Apple native frameworks** (`SwiftUI`, `MapKit`, `CoreLocation`, `Network`, `CryptoKit`, `Security`, `Foundation`, `UIKit`, `Darwin`). Never introduce CocoaPods, Carthage, or external Swift Package Manager dependencies.
 3. **Free Apple ID Self-Signing Compatible**: Do **not** add paid Apple Developer capabilities or entitlements (no Push Notifications, CloudKit, App Groups, Associated Domains, or paid Wallet/HealthKit entitlements). Standard app-local Keychain (`Security.framework`) is permitted and works with free personal teams.
 4. **Pure Local Storage**: Server inventory lives locally in `Application Support/OrbitNode/servers.json` (atomic JSON `Codable`). Cloud credentials live strictly in iOS Keychain (`KeychainService`) and must **never** be exported in JSON backups or logged.
 5. **Dark Tech Visual Language**: Force `.preferredColorScheme(.dark)`, `.ultraThinMaterial` glassmorphic overlays, SF Symbols, monospaced digits for metrics/IPs/prices, and subtle haptics via `HapticService`.
@@ -21,7 +21,7 @@ This file defines the architecture, hard engineering constraints, subtle pitfall
 OrbitNode/
 ├── OrbitNodeApp.swift                 # Root App owning OrbitViewModel, CloudBillingViewModel, LanguageManager
 ├── Models/                            # Pure Sendable Codable value types & coordinate tables
-│   ├── CloudProvider.swift            # GCP, DigitalOcean, AWS, Vultr, Alibaba Cloud, Other
+│   ├── CloudProvider.swift            # AWS, GCP, Microsoft Azure, Alibaba Cloud, DigitalOcean, Vultr, Other
 │   ├── BillingCycle.swift             # BillingCycle & BillingCurrency (flexible Codable parsing)
 │   ├── ProbeStatus.swift              # ProbeState & ProbeRecord
 │   ├── ServerNode.swift               # Main node model, renewal countdown, ServerDateParser
@@ -29,7 +29,8 @@ OrbitNode/
 │   └── CloudBilling.swift             # Multi-cloud billing summaries, credentials, sync preview DTOs
 ├── Services/                          # Stateless / protocol-abstracted I/O & crypto services
 │   ├── TCPProbeService.swift          # NWConnection TCP handshake probe (3s timeout, OSAllocatedUnfairLock)
-│   ├── IPGeoLocationService.swift     # Multi-source HTTPS IP geolocation (RFC 8805 geofeed priority)
+│   ├── IPGeoLocationService.swift     # Multi-source HTTPS IP & local-device-IP geolocation (cache-bypassing)
+│   ├── UserLocationService.swift      # User location (off / iPhone CoreLocation GPS / local public IP) & Haversine distance
 │   ├── LocalizationService.swift      # AppLanguage, L10n, LanguageManager (.lproj bundle lookup)
 │   ├── ServerStorageService.swift     # Local JSON persistence, sample seeding, resilient JSON import/export
 │   ├── KeychainService.swift          # SecretStoring protocol + Security.framework Keychain implementation
@@ -39,20 +40,22 @@ OrbitNode/
 │   ├── VultrService.swift             # Vultr API v2 account, billing history, paginated instances + plans
 │   ├── AWSService.swift               # Native CryptoKit SigV4, Cost Explorer, Lightsail JSON & EC2 XMLParser
 │   ├── AliyunService.swift            # Native CryptoKit ACS3-HMAC-SHA256, BSSOpenApi, ECS & SWAS sync
+│   ├── AzureService.swift             # Microsoft Entra ID OAuth2, Cost Management billing & ARM VM+NIC+PIP sync (Global & China 21Vianet)
 │   └── HapticService.swift            # UIKit haptic generators (@MainActor)
 ├── ViewModels/                        # @MainActor ObservableObjects
 │   ├── OrbitViewModel.swift           # Globe camera, filtering, concurrent probing, CRUD, merge, IP relocation
 │   ├── ServerFormViewModel.swift      # Add/edit form state, validation, preset & IP auto-location
 │   └── CloudBillingViewModel.swift    # Keychain state, billing caches, multi-cloud refresh & sync previews
 ├── Views/                             # SwiftUI views & sheets
-│   ├── MainGlobeView.swift            # 3D MapKit satellite globe, HUD, drawer, sheet routing
+│   ├── MainGlobeView.swift            # 3D MapKit satellite globe, HUD, user location beacon, drawer, sheet routing
+│   ├── UserLocationSheet.swift        # User location sheet (GPS/IP switcher, coordinates, nearest server distance)
 │   ├── ServerDetailSheet.swift        # .medium/.large sheet with copy IP, relocate, hardware, billing, notes
 │   ├── ServerEditorSheet.swift        # Add/edit form + RegionPickerSheet
-│   ├── SettingsSheet.swift            # Language picker, cloud links, IP calibration, JSON import/export, samples
+│   ├── SettingsSheet.swift            # Language picker, user location, cloud links, IP calibration, JSON backup subpage, samples
 │   ├── BillingDashboardSheet.swift    # Unified multi-cloud billing & one-tap server sync dashboard
-│   ├── CloudCredentialsSheet.swift    # Keychain-backed credential editor for all 5 cloud providers
-│   ├── CloudAPIGuideSheet.swift       # Bilingual console setup steps & copyable snippets for all 5 providers
-│   └── Components/                    # ServerAnnotationView, TopStatusBarView, ServerDrawerView, ProviderBadgeView, ToastBannerView
+│   ├── CloudCredentialsSheet.swift    # Keychain-backed credential editor for all 6 cloud providers (incl. Azure Global & China)
+│   ├── CloudAPIGuideSheet.swift       # Bilingual console setup steps & copyable snippets for all 6 providers
+│   └── Components/                    # OrbitStyle, LaunchSplashView, UserLocationAnnotationView, ServerAnnotationView, TopStatusBarView, ServerDrawerView, ProviderBadgeView, ToastBannerView
 └── Resources/
     ├── Assets.xcassets                # AppIcon (1024x1024) & AccentColor
     ├── zh-Hans.lproj/Localizable.strings
@@ -102,8 +105,8 @@ OrbitNode/
 
 ### 3.7 Versioning & Orbital Altitude Codename System
 - OrbitNode follows **Semantic Versioning (`MAJOR.MINOR.PATCH`)** paired with the **Orbital Altitude Codename System**:
-  - `v1.0.x` — **`Kármán`** (Kármán line, initial orbital launch — current release `v1.0.1`)
-  - `v1.1.x` — **`Perigee`**
+  - `v1.0.x` — **`Kármán`** (Kármán line, initial orbital launch)
+  - `v1.1.x` — **`Perigee`** (current release `v1.1.0`)
   - `v1.2.x` — **`Apogee`**
   - `v1.3.x` — **`Helios`**
   - `v2.0.x` — **`Lagrange`**
