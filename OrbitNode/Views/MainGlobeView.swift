@@ -5,6 +5,7 @@ struct MainGlobeView: View {
     @ObservedObject var viewModel: OrbitViewModel
     @ObservedObject var billingViewModel: CloudBillingViewModel
     @EnvironmentObject private var languageManager: LanguageManager
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var isShowingAddSheet = false
     @State private var isShowingBillingSheet = false
@@ -42,6 +43,9 @@ struct MainGlobeView: View {
                 }
                 .mapStyle(.imagery(elevation: .realistic))
                 .mapControls { }
+                .onMapCameraChange(frequency: .continuous) { context in
+                    viewModel.recordObservedCamera(context.camera)
+                }
                 .ignoresSafeArea()
 
                 // 顶部 HUD 与右侧快捷控制
@@ -95,7 +99,8 @@ struct MainGlobeView: View {
                         Spacer()
 
                         Button {
-                            viewModel.resetGlobeCamera()
+                            let aspect = Double(geometry.size.width / max(geometry.size.height, 1))
+                            viewModel.resetGlobeCamera(viewportAspectRatio: aspect)
                         } label: {
                             Image(systemName: "globe")
                                 .font(.system(size: 16, weight: .semibold))
@@ -145,6 +150,11 @@ struct MainGlobeView: View {
         }
         // 保持语言切换时子视图即时刷新
         .environment(\.locale, languageManager.effectiveLocale)
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase != .active {
+                viewModel.flushObservedCamera()
+            }
+        }
         // 服务器详情面板（半屏 / 全屏可拖拽）
         .sheet(item: selectedServerBinding) { server in
             ServerDetailSheet(serverID: server.id, viewModel: viewModel)

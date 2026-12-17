@@ -8,17 +8,28 @@ enum GCPComputeError: LocalizedError {
     case emptyInstances
 
     var errorDescription: String? {
+        let isEN = L10n.isEnglish
         switch self {
         case .missingProjectIds:
-            return "未找到有效的 GCP Project ID，请在凭据页补充或检查 Service Account JSON。"
+            return isEN
+                ? "No valid GCP Project ID found. Add one in Cloud Credentials or check your Service Account JSON."
+                : "未找到有效的 GCP Project ID，请在凭据页补充或检查 Service Account JSON。"
         case .unauthorized:
-            return "GCP Compute Engine 鉴权失败（401/403）：请确认已为 Service Account 授予 Compute Viewer（roles/compute.viewer）只读权限，并已启用 Compute Engine API。"
+            return isEN
+                ? "GCP Compute Engine auth failed (401/403): verify the Service Account has Compute Viewer (roles/compute.viewer) and Compute Engine API is enabled."
+                : "GCP Compute Engine 鉴权失败（401/403）：请确认已为 Service Account 授予 Compute Viewer（roles/compute.viewer）只读权限，并已启用 Compute Engine API。"
         case .httpError(let code, let message):
-            return "GCP Compute Engine 接口错误（HTTP \(code)）：\(message)"
+            return isEN
+                ? "GCP Compute Engine API error (HTTP \(code)): \(message)"
+                : "GCP Compute Engine 接口错误（HTTP \(code)）：\(message)"
         case .decodingError(let detail):
-            return "解析 GCP 实例列表失败：\(detail)"
+            return isEN
+                ? "Failed to parse GCP instances: \(detail)"
+                : "解析 GCP 实例列表失败：\(detail)"
         case .emptyInstances:
-            return "指定的 GCP 项目中未找到任何 Compute Engine 虚拟机实例。"
+            return isEN
+                ? "No Compute Engine VM instances found in the specified GCP project(s)."
+                : "指定的 GCP 项目中未找到任何 Compute Engine 虚拟机实例。"
         }
     }
 }
@@ -98,7 +109,7 @@ struct GCPComputeService: GCPComputeClient, Sendable {
 
             let (data, response) = try await session.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse else {
-                throw GCPComputeError.httpError(statusCode: -1, message: "无效的网络响应")
+                throw GCPComputeError.httpError(statusCode: -1, message: L10n.isEnglish ? "Invalid network response" : "无效的网络响应")
             }
 
             switch httpResponse.statusCode {
@@ -152,14 +163,14 @@ struct GCPComputeService: GCPComputeClient, Sendable {
                     )
 
                     var noteParts: [String] = ["GCP VM #\(instance.id)"]
-                    noteParts.append("项目：\(projectId)")
-                    if !zoneSlug.isEmpty { noteParts.append("可用区：\(zoneSlug)") }
-                    if !machineSlug.isEmpty { noteParts.append("机型：\(machineSlug)") }
-                    if let status = instance.status, !status.isEmpty { noteParts.append("状态：\(status)") }
-                    if externalIP == nil, let internalIP { noteParts.append("仅内网 IP：\(internalIP)") }
+                    noteParts.append(ServerNotesLocalizer.field(.project, value: projectId))
+                    if !zoneSlug.isEmpty { noteParts.append(ServerNotesLocalizer.field(.zone, value: zoneSlug)) }
+                    if !machineSlug.isEmpty { noteParts.append(ServerNotesLocalizer.field(.machine, value: machineSlug)) }
+                    if let status = instance.status, !status.isEmpty { noteParts.append(ServerNotesLocalizer.field(.status, value: status)) }
+                    if externalIP == nil, let internalIP { noteParts.append(ServerNotesLocalizer.field(.privateIPOnly, value: internalIP)) }
                     if let labels = instance.labels, !labels.isEmpty {
                         let summary = labels.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ", ")
-                        noteParts.append("标签：\(summary)")
+                        noteParts.append(ServerNotesLocalizer.field(.tags, value: summary))
                     }
 
                     nodes.append(ServerNode(

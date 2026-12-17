@@ -73,6 +73,14 @@ struct ServerNode: Identifiable, Codable, Equatable, Hashable, Sendable {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
+    var localizedRegionName: String {
+        RegionPreset.localizeRegionName(regionName)
+    }
+
+    var localizedNotes: String {
+        ServerNotesLocalizer.localize(notes)
+    }
+
     var endpointDisplay: String {
         "\(ipAddress):\(port)"
     }
@@ -147,7 +155,7 @@ struct ServerNode: Identifiable, Codable, Equatable, Hashable, Sendable {
         self.id = (try? container.decode(UUID.self, forKey: .id)) ?? UUID()
         self.name = try container.decode(String.self, forKey: .name)
         self.provider = (try? container.decode(CloudProvider.self, forKey: .provider)) ?? .other
-        self.regionName = (try? container.decode(String.self, forKey: .regionName)) ?? "自定义机房"
+        self.regionName = (try? container.decode(String.self, forKey: .regionName)) ?? L10n.tr("editor.custom_location")
         self.latitude = try container.decode(Double.self, forKey: .latitude)
         self.longitude = try container.decode(Double.self, forKey: .longitude)
         self.ipAddress = try container.decode(String.self, forKey: .ipAddress)
@@ -208,5 +216,153 @@ enum ServerDateParser {
             }
         }
         return nil
+    }
+}
+
+enum ServerNotesLocalizer {
+    enum Field: Sendable {
+        case project
+        case zone
+        case region
+        case machine
+        case spec
+        case os
+        case image
+        case plan
+        case status
+        case tags
+        case privateIPOnly
+
+        var zhLabel: String {
+            switch self {
+            case .project: return "项目"
+            case .zone: return "可用区"
+            case .region: return "区域"
+            case .machine: return "机型"
+            case .spec: return "规格"
+            case .os: return "系统"
+            case .image: return "镜像"
+            case .plan: return "套餐"
+            case .status: return "状态"
+            case .tags: return "标签"
+            case .privateIPOnly: return "仅内网 IP"
+            }
+        }
+
+        var enLabel: String {
+            switch self {
+            case .project: return "Project"
+            case .zone: return "Zone"
+            case .region: return "Region"
+            case .machine: return "Machine"
+            case .spec: return "Spec"
+            case .os: return "OS"
+            case .image: return "Image"
+            case .plan: return "Plan"
+            case .status: return "Status"
+            case .tags: return "Tags"
+            case .privateIPOnly: return "Private IP only"
+            }
+        }
+    }
+
+    static func field(_ field: Field, value: String, english: Bool = L10n.isEnglish) -> String {
+        english ? "\(field.enLabel): \(value)" : "\(field.zhLabel)：\(value)"
+    }
+
+    private static let sampleNotePairs: [(zh: String, en: String)] = [
+        (
+            "示例节点（北美洲）：GCP Always Free e2-micro，部署轻量级个人博客与监控探针。",
+            "Sample node (North America): GCP Always Free e2-micro running a lightweight personal blog and monitoring probe."
+        ),
+        (
+            "示例节点（亚洲）：轻量应用服务器，运行 Docker Compose、Nginx 反向代理与个人 API 网关。",
+            "Sample node (Asia): Simple Application Server running Docker Compose, Nginx reverse proxy, and personal API gateway."
+        ),
+        (
+            "示例节点（欧洲）：AWS Lightsail 实例，用于欧洲区自动化爬虫与 PostgreSQL 备份。",
+            "Sample node (Europe): AWS Lightsail instance for EU automation jobs and PostgreSQL backups."
+        ),
+        (
+            "示例节点（大洋洲）：使用 RFC 5737 保留地址用于演示测速超时/离线状态。",
+            "Sample node (Oceania): Uses an RFC 5737 documentation IP to demonstrate timeout/offline probe states."
+        )
+    ]
+
+    private static let zhToEnPrefixes: [(prefixes: [String], enLabel: String)] = [
+        (["项目：", "项目:"], "Project"),
+        (["可用区：", "可用区:"], "Zone"),
+        (["区域：", "区域:", "地域：", "地域:"], "Region"),
+        (["机型：", "机型:"], "Machine"),
+        (["规格：", "规格:"], "Spec"),
+        (["系统：", "系统:"], "OS"),
+        (["镜像：", "镜像:"], "Image"),
+        (["套餐：", "套餐:"], "Plan"),
+        (["状态：", "状态:"], "Status"),
+        (["标签：", "标签:"], "Tags"),
+        (["仅内网 IP：", "仅内网 IP:", "仅内网IP：", "仅内网IP:"], "Private IP only")
+    ]
+
+    private static let enToZhPrefixes: [(prefixes: [String], zhLabel: String)] = [
+        (["Project:"], "项目"),
+        (["Zone:"], "可用区"),
+        (["Region:"], "区域"),
+        (["Machine:", "Type:"], "机型"),
+        (["Spec:", "Size:"], "规格"),
+        (["OS:"], "系统"),
+        (["Image:", "Blueprint:"], "镜像"),
+        (["Plan:", "Bundle:"], "套餐"),
+        (["Status:"], "状态"),
+        (["Tags:", "Labels:"], "标签"),
+        (["Private IP only:"], "仅内网 IP")
+    ]
+
+    /// 按当前应用语言动态本地化结构化云同步备注与内置示例备注（用户自定义备注原文保留）
+    static func localize(_ raw: String, english: Bool = L10n.isEnglish) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return raw }
+
+        for pair in sampleNotePairs {
+            if english, trimmed == pair.zh { return pair.en }
+            if !english, trimmed == pair.en { return pair.zh }
+        }
+
+        let lines = raw.components(separatedBy: "\n")
+        let translatedLines = lines.map { line -> String in
+            let segments = line.components(separatedBy: " | ")
+            let mapped = segments.map { segment in
+                translateSegment(segment, english: english)
+            }
+            return mapped.joined(separator: " | ")
+        }
+        return translatedLines.joined(separator: "\n")
+    }
+
+    private static func translateSegment(_ segment: String, english: Bool) -> String {
+        let trimmed = segment.trimmingCharacters(in: .whitespaces)
+        if english {
+            for rule in zhToEnPrefixes {
+                for prefix in rule.prefixes where trimmed.hasPrefix(prefix) {
+                    let value = trimmed.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+                    return "\(rule.enLabel): \(value)"
+                }
+            }
+        } else {
+            for rule in enToZhPrefixes {
+                for prefix in rule.prefixes where trimmed.localizedCaseInsensitiveHasPrefix(prefix) {
+                    let value = trimmed.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+                    return "\(rule.zhLabel)：\(value)"
+                }
+            }
+        }
+        return segment
+    }
+}
+
+private extension String {
+    func localizedCaseInsensitiveHasPrefix(_ prefix: String) -> Bool {
+        guard count >= prefix.count else { return false }
+        let idx = index(startIndex, offsetBy: prefix.count)
+        return self[startIndex..<idx].caseInsensitiveCompare(prefix) == .orderedSame
     }
 }

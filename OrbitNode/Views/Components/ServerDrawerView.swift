@@ -327,7 +327,7 @@ private struct ServerRowCard: View {
                     }
 
                     HStack(spacing: 6) {
-                        Text(server.regionName)
+                        Text(server.localizedRegionName)
                             .lineLimit(1)
                         Text("·")
                         Text(server.endpointDisplay)

@@ -34,7 +34,7 @@ OrbitNode follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH
 
 | Version | Codename | Meaning | Status |
 | :--- | :--- | :--- | :--- |
-| **`v1.0.x`** | **`Kármán`** | The Kármán line (100 km) — initial orbital launch | **Current (`v1.0.0`)** |
+| **`v1.0.x`** | **`Kármán`** | The Kármán line (100 km) — initial orbital launch | **Current (`v1.0.1`)** |
 | **`v1.1.x`** | **`Perigee`** | Closest orbital point — polish & efficiency | Planned |
 | **`v1.2.x`** | **`Apogee`** | Highest orbital view — expanded insights | Planned |
 | **`v1.3.x`** | **`Helios`** | Sun-synchronous orbit — continuous telemetry | Planned |

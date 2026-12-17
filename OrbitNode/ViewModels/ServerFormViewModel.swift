@@ -88,7 +88,7 @@ final class ServerFormViewModel: ObservableObject {
         if let server {
             self.name = server.name
             self.provider = server.provider
-            self.regionName = server.regionName
+            self.regionName = server.localizedRegionName
             self.latitudeText = String(format: "%.4f", server.latitude)
             self.longitudeText = String(format: "%.4f", server.longitude)
             self.ipAddress = server.ipAddress
@@ -109,10 +109,10 @@ final class ServerFormViewModel: ObservableObject {
                     : String(format: "%.2f", server.price))
             self.hasRenewalDate = server.renewalDate != nil
             self.renewalDate = server.renewalDate ?? Calendar.current.date(byAdding: .month, value: 1, to: Date()) ?? Date()
-            self.notes = server.notes
+            self.notes = server.localizedNotes
         } else {
             self.name = ""
-            self.provider = .gcp
+            self.provider = .aws
             self.regionName = ""
             self.latitudeText = ""
             self.longitudeText = ""
@@ -162,11 +162,12 @@ final class ServerFormViewModel: ObservableObject {
 
         do {
             let geo = try await geoLocator.locate(hostOrIP: host)
+            let localizedRegion = RegionPreset.localizeRegionName(geo.displayRegionName)
             latitudeText = String(format: "%.4f", geo.latitude)
             longitudeText = String(format: "%.4f", geo.longitude)
-            regionName = geo.displayRegionName
+            regionName = localizedRegion
             let ispSuffix = geo.isp.map { " · \($0)" } ?? ""
-            geoStatusMessage = L10n.tr("editor.geo_located", "\(geo.displayRegionName)\(ispSuffix)")
+            geoStatusMessage = L10n.tr("editor.geo_located", "\(localizedRegion)\(ispSuffix)")
             HapticService.notification(.success)
             return true
         } catch {

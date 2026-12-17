@@ -27,14 +27,59 @@ struct ToastItem: Equatable, Identifiable {
     }
 }
 
+struct PersistedGlobeCamera: Codable, Equatable, Sendable {
+    let latitude: Double
+    let longitude: Double
+    let distance: Double
+    let heading: Double
+    let pitch: Double
+
+    init(camera: MapCamera) {
+        self.latitude = camera.centerCoordinate.latitude
+        self.longitude = camera.centerCoordinate.longitude
+        self.distance = camera.distance
+        self.heading = camera.heading
+        self.pitch = camera.pitch
+    }
+
+    init(latitude: Double, longitude: Double, distance: Double, heading: Double = 0, pitch: Double = 0) {
+        self.latitude = latitude
+        self.longitude = longitude
+        self.distance = distance
+        self.heading = heading
+        self.pitch = pitch
+    }
+
+    var isValid: Bool {
+        latitude.isFinite && longitude.isFinite && distance.isFinite && heading.isFinite && pitch.isFinite
+            && (-90.0...90.0).contains(latitude)
+            && (-180.0...180.0).contains(longitude)
+            && distance >= 500
+    }
+
+    var mapCamera: MapCamera {
+        MapCamera(
+            centerCoordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+            distance: distance,
+            heading: heading,
+            pitch: pitch
+        )
+    }
+}
+
 @MainActor
 final class OrbitViewModel: ObservableObject {
+    static let fullGlobeDistance: Double = 40_000_000
+    static let minOverviewDistance: Double = 8_000_000
+
     static let defaultGlobeCamera = MapCamera(
-        centerCoordinate: CLLocationCoordinate2D(latitude: 24.0, longitude: 105.0),
-        distance: 28_000_000,
+        centerCoordinate: CLLocationCoordinate2D(latitude: 12.0, longitude: 115.0),
+        distance: OrbitViewModel.fullGlobeDistance,
         heading: 0,
         pitch: 0
     )
+
+    static let defaultCameraStorageKey = "com.orbitnode.lastGlobeCamera"
 
     @Published private(set) var servers: [ServerNode] = []
     @Published private(set) var probeRecords: [UUID: ProbeRecord] = [:]
@@ -50,6 +95,10 @@ final class OrbitViewModel: ObservableObject {
     private let storageService: ServerStorageService
     private let probeService: TCPProbing
     private let geoLocator: IPGeoLocating
+    private let userDefaults: UserDefaults
+    private let cameraStorageKey: String
+    private var latestObservedCamera: PersistedGlobeCamera?
+    private var cameraSaveTask: Task<Void, Never>?
     private var globalProbeTask: Task<Void, Never>?
     private var singleProbeTasks: [UUID: Task<Void, Never>] = [:]
     private var toastDismissTask: Task<Void, Never>?
@@ -57,13 +106,27 @@ final class OrbitViewModel: ObservableObject {
     init(
         storageService: ServerStorageService = ServerStorageService(),
         probeService: TCPProbing = TCPProbeService(),
-        geoLocator: IPGeoLocating = IPGeoLocationService()
+        geoLocator: IPGeoLocating = IPGeoLocationService(),
+        userDefaults: UserDefaults = .standard,
+        cameraStorageKey: String = OrbitViewModel.defaultCameraStorageKey
     ) {
         self.storageService = storageService
         self.probeService = probeService
         self.geoLocator = geoLocator
-        self.cameraPosition = .camera(Self.defaultGlobeCamera)
-        self.servers = storageService.loadInitialServers()
+        self.userDefaults = userDefaults
+        self.cameraStorageKey = cameraStorageKey
+
+        let loadedServers = storageService.loadInitialServers()
+        self.servers = loadedServers
+
+        if let savedCamera = Self.loadPersistedCamera(from: userDefaults, key: cameraStorageKey) {
+            self.latestObservedCamera = savedCamera
+            self.cameraPosition = .camera(savedCamera.mapCamera)
+        } else {
+            let overview = Self.makeOverviewCamera(for: loadedServers)
+            self.latestObservedCamera = PersistedGlobeCamera(camera: overview)
+            self.cameraPosition = .camera(overview)
+        }
     }
 
     // MARK: - 计算属性
@@ -118,6 +181,260 @@ final class OrbitViewModel: ObservableObject {
 
     // MARK: - 地球相机控制
 
+    private struct UnitVec3 {
+        let x: Double
+        let y: Double
+        let z: Double
+
+        var norm: Double { sqrt(x * x + y * y + z * z) }
+
+        func normalized() -> UnitVec3? {
+            let n = norm
+            guard n > 1e-7 else { return nil }
+            return UnitVec3(x: x / n, y: y / n, z: z / n)
+        }
+
+        func dot(_ other: UnitVec3) -> Double {
+            x * other.x + y * other.y + z * other.z
+        }
+
+        func subtracted(_ other: UnitVec3) -> UnitVec3 {
+            UnitVec3(x: x - other.x, y: y - other.y, z: z - other.z)
+        }
+
+        func crossed(_ other: UnitVec3) -> UnitVec3 {
+            UnitVec3(
+                x: y * other.z - z * other.y,
+                y: z * other.x - x * other.z,
+                z: x * other.y - y * other.x
+            )
+        }
+
+        var negated: UnitVec3 {
+            UnitVec3(x: -x, y: -y, z: -z)
+        }
+    }
+
+    /// Apple MapKit 竖屏 3D 地球的最大可拉远高度随中心纬度余弦衰减（≈ 40,000 km * cos(lat)，高纬度会被强制拉近）
+    static func mapKitMaxDistance(atLatitudeDegrees latitude: Double) -> Double {
+        let clampedLat = min(abs(latitude), 63.5)
+        return fullGlobeDistance * cos(clampedLat * .pi / 180.0)
+    }
+
+    /// 按当前服务器分布计算「在 MapKit 竖屏真实可见视口内能容纳最多服务器」的最佳 3D 地球视角
+    static func makeOverviewCamera(
+        for nodes: [ServerNode],
+        viewportAspectRatio: Double = 393.0 / 852.0
+    ) -> MapCamera {
+        guard !nodes.isEmpty else {
+            return defaultGlobeCamera
+        }
+
+        if nodes.count == 1, let only = nodes.first {
+            return MapCamera(
+                centerCoordinate: only.coordinate,
+                distance: 10_000_000,
+                heading: 0,
+                pitch: 0
+            )
+        }
+
+        // 1. 将近乎重合的节点合并为带权点（避免多台同机房节点拉偏几何边界，同时保留真实节点总数权重）
+        let mergeCosThreshold = cos(0.1 * .pi / 180.0)
+        var groups: [(vec: UnitVec3, weight: Int)] = []
+        for node in nodes {
+            let latRad = node.latitude * .pi / 180.0
+            let lonRad = node.longitude * .pi / 180.0
+            let cosLat = cos(latRad)
+            let v = UnitVec3(x: cosLat * cos(lonRad), y: cosLat * sin(lonRad), z: sin(latRad))
+
+            if let idx = groups.firstIndex(where: { $0.vec.dot(v) >= mergeCosThreshold }) {
+                groups[idx].weight += 1
+            } else {
+                groups.append((v, 1))
+            }
+        }
+
+        if groups.count == 1, let only = groups.first {
+            let lat = asin(min(max(only.vec.z, -1.0), 1.0)) * 180.0 / .pi
+            let lon = atan2(only.vec.y, only.vec.x) * 180.0 / .pi
+            return MapCamera(
+                centerCoordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon),
+                distance: 10_000_000,
+                heading: 0,
+                pitch: 0
+            )
+        }
+
+        // 2. 生成候选视角中心：单点 + 两点大圆中点 + 三点球面外心 + 低中纬度全球网格（保证跨洋/全球场景能拿到 MapKit 最大全地球拉远高度）
+        var candidates: [UnitVec3] = groups.map(\.vec)
+
+        let pairLimit = min(groups.count, 40)
+        for i in 0..<pairLimit {
+            for j in (i + 1)..<pairLimit {
+                let mid = UnitVec3(
+                    x: groups[i].vec.x + groups[j].vec.x,
+                    y: groups[i].vec.y + groups[j].vec.y,
+                    z: groups[i].vec.z + groups[j].vec.z
+                )
+                if let normalizedMid = mid.normalized() {
+                    candidates.append(normalizedMid)
+                }
+            }
+        }
+
+        let tripleLimit = min(groups.count, 25)
+        for i in 0..<tripleLimit {
+            for j in (i + 1)..<tripleLimit {
+                for k in (j + 1)..<tripleLimit {
+                    let e1 = groups[j].vec.subtracted(groups[i].vec)
+                    let e2 = groups[k].vec.subtracted(groups[i].vec)
+                    if let normal = e1.crossed(e2).normalized() {
+                        let oriented = normal.dot(groups[i].vec) >= 0 ? normal : normal.negated
+                        candidates.append(oriented)
+                    }
+                }
+            }
+        }
+
+        for lonDeg in stride(from: -180.0, to: 180.0, by: 6.0) {
+            let lonRad = lonDeg * .pi / 180.0
+            let cosLon = cos(lonRad)
+            let sinLon = sin(lonRad)
+            for latDeg in [-25.0, -15.0, -5.0, 0.0, 5.0, 15.0, 25.0, 35.0, 45.0] {
+                let latRad = latDeg * .pi / 180.0
+                let cosLat = cos(latRad)
+                candidates.append(UnitVec3(x: cosLat * cosLon, y: cosLat * sinLon, z: sin(latRad)))
+            }
+        }
+
+        // 3. 结合 MapKit 真实竖屏视场与纬度最大拉远限制（40,000km * cos(lat)），直接最大化「真实落入屏幕内的服务器总数」
+        let earthRadiusMeters = 6_371_000.0
+        let safeAspect = min(max(viewportAspectRatio, 0.35), 1.0)
+        let refAspect = 430.0 / 932.0
+        let baseHalfTanH = 0.155 * (safeAspect / refAspect)
+        let baseHalfTanV = baseHalfTanH / safeAspect
+        let screenHalfTanH = baseHalfTanH * 0.90
+        let screenHalfTanV = baseHalfTanV * 0.72
+        let usableHalfTanH = baseHalfTanH * 0.76
+        let usableHalfTanV = baseHalfTanV * 0.62
+        let visibleCosThreshold = cos(75.0 * .pi / 180.0)
+
+        var bestLat = 12.0
+        var bestLon = 115.0
+        var bestDistance = fullGlobeDistance
+        var bestInScreenCount = 0
+        var bestPenalty = Double.infinity
+
+        for candidate in candidates {
+            let centerLatRad = asin(min(max(candidate.z, -1.0), 1.0))
+            let centerLat = centerLatRad * 180.0 / .pi
+            if abs(centerLat) > 62.0 { continue }
+
+            let centerLonRad = atan2(candidate.y, candidate.x)
+            let centerLon = centerLonRad * 180.0 / .pi
+            let maxAchievableDist = mapKitMaxDistance(atLatitudeDegrees: centerLat)
+
+            let eastAxis = UnitVec3(x: -sin(centerLonRad), y: cos(centerLonRad), z: 0)
+            let northAxis = UnitVec3(
+                x: -sin(centerLatRad) * cos(centerLonRad),
+                y: -sin(centerLatRad) * sin(centerLonRad),
+                z: cos(centerLatRad)
+            )
+
+            var inScreenCount = 0
+            var maxNormErr = 0.0
+            var maxAngle = 0.0
+            var requiredDist = minOverviewDistance
+
+            for group in groups {
+                let d = min(max(group.vec.dot(candidate), -1.0), 1.0)
+                if d < visibleCosThreshold { continue }
+
+                let xMeters = abs(group.vec.dot(eastAxis)) * earthRadiusMeters
+                let yMeters = abs(group.vec.dot(northAxis)) * earthRadiusMeters
+                let sagitta = (1.0 - d) * earthRadiusMeters
+
+                let normX = xMeters / ((maxAchievableDist + sagitta) * screenHalfTanH)
+                let normY = yMeters / ((maxAchievableDist + sagitta) * screenHalfTanV)
+                if normX <= 1.0 && normY <= 1.0 {
+                    inScreenCount += group.weight
+                    maxNormErr = max(maxNormErr, normX, normY)
+                    maxAngle = max(maxAngle, acos(d))
+
+                    let distH = xMeters / usableHalfTanH - sagitta
+                    let distV = yMeters / usableHalfTanV - sagitta
+                    requiredDist = max(requiredDist, distH, distV)
+                }
+            }
+
+            guard inScreenCount > 0 else { continue }
+
+            let chosenDistance = inScreenCount < nodes.count
+                ? maxAchievableDist
+                : min(max(requiredDist, minOverviewDistance), maxAchievableDist)
+
+            let penalty = maxNormErr + 0.65 * (maxAngle / .pi)
+            if inScreenCount > bestInScreenCount ||
+                (inScreenCount == bestInScreenCount && penalty < bestPenalty) {
+                bestLat = centerLat
+                bestLon = centerLon
+                bestDistance = chosenDistance
+                bestInScreenCount = inScreenCount
+                bestPenalty = penalty
+            }
+        }
+
+        return MapCamera(
+            centerCoordinate: CLLocationCoordinate2D(latitude: bestLat, longitude: bestLon),
+            distance: bestDistance,
+            heading: 0,
+            pitch: 0
+        )
+    }
+
+    func recordObservedCamera(_ camera: MapCamera, persistImmediately: Bool = false) {
+        let snapshot = PersistedGlobeCamera(camera: camera)
+        guard snapshot.isValid else { return }
+        latestObservedCamera = snapshot
+
+        cameraSaveTask?.cancel()
+        if persistImmediately {
+            savePersistedCamera(snapshot)
+        } else {
+            cameraSaveTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(350))
+                if Task.isCancelled { return }
+                await MainActor.run {
+                    self?.flushObservedCamera()
+                }
+            }
+        }
+    }
+
+    func flushObservedCamera() {
+        cameraSaveTask?.cancel()
+        cameraSaveTask = nil
+        if let latestObservedCamera, latestObservedCamera.isValid {
+            savePersistedCamera(latestObservedCamera)
+        }
+    }
+
+    private func savePersistedCamera(_ camera: PersistedGlobeCamera) {
+        if let data = try? JSONEncoder().encode(camera) {
+            userDefaults.set(data, forKey: cameraStorageKey)
+        }
+    }
+
+    private static func loadPersistedCamera(from defaults: UserDefaults, key: String) -> PersistedGlobeCamera? {
+        guard let data = defaults.data(forKey: key),
+              let decoded = try? JSONDecoder().decode(PersistedGlobeCamera.self, from: data),
+              decoded.isValid else {
+            return nil
+        }
+        return decoded
+    }
+
     func focusOnServer(_ server: ServerNode, openDetail: Bool = true) {
         HapticService.impact(.light)
         let targetCamera = MapCamera(
@@ -126,6 +443,7 @@ final class OrbitViewModel: ObservableObject {
             heading: 0,
             pitch: 36
         )
+        recordObservedCamera(targetCamera, persistImmediately: true)
         withAnimation(.easeInOut(duration: 0.95)) {
             cameraPosition = .camera(targetCamera)
             isDrawerExpanded = false
@@ -135,10 +453,13 @@ final class OrbitViewModel: ObservableObject {
         }
     }
 
-    func resetGlobeCamera() {
+    func resetGlobeCamera(viewportAspectRatio: Double = 393.0 / 852.0) {
         HapticService.impact(.soft)
+        let targets = filteredServers.isEmpty ? servers : filteredServers
+        let targetCamera = Self.makeOverviewCamera(for: targets, viewportAspectRatio: viewportAspectRatio)
+        recordObservedCamera(targetCamera, persistImmediately: true)
         withAnimation(.easeInOut(duration: 0.85)) {
-            cameraPosition = .camera(Self.defaultGlobeCamera)
+            cameraPosition = .camera(targetCamera)
         }
     }
 
@@ -438,14 +759,15 @@ final class OrbitViewModel: ObservableObject {
         do {
             let geo = try await geoLocator.locate(hostOrIP: server.ipAddress)
             guard let index = servers.firstIndex(where: { $0.id == server.id }) else { return }
+            let localizedRegion = RegionPreset.localizeRegionName(geo.displayRegionName)
             servers[index].latitude = geo.latitude
             servers[index].longitude = geo.longitude
-            servers[index].regionName = geo.displayRegionName
+            servers[index].regionName = localizedRegion
             persistServers()
             focusOnServer(servers[index], openDetail: selectedServerID == server.id)
             HapticService.notification(.success)
             showToast(
-                L10n.tr("toast.relocated_one", geo.displayRegionName),
+                L10n.tr("toast.relocated_one", localizedRegion),
                 icon: "location.fill",
                 tint: Color(red: 0.22, green: 0.74, blue: 0.97)
             )
@@ -497,7 +819,7 @@ final class OrbitViewModel: ObservableObject {
             if let geo = resolvedMap[id] {
                 servers[index].latitude = geo.latitude
                 servers[index].longitude = geo.longitude
-                servers[index].regionName = geo.displayRegionName
+                servers[index].regionName = RegionPreset.localizeRegionName(geo.displayRegionName)
             }
         }
 

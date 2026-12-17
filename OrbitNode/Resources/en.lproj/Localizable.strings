@@ -73,7 +73,7 @@
 "hud.a11y.billing" = "Cloud billing and sync";
 "hud.a11y.settings" = "Settings and import/export";
 "hud.a11y.add" = "Add server";
-"hud.a11y.reset_globe" = "Reset 3D globe view";
+"hud.a11y.reset_globe" = "Fit current servers on globe";
 
 /* Drawer */
 "drawer.title" = "Servers";
@@ -180,7 +180,7 @@
 "settings.cloud_guide" = "Cloud API Setup Guide";
 "settings.relocate_all" = "Calibrate All Nodes by Public IP";
 "settings.relocating_all" = "Locating all nodes by IP...";
-"settings.cloud_footer" = "Native billing and server sync for GCP, DigitalOcean, Vultr, AWS, and Alibaba Cloud. Secrets stay encrypted in Keychain and are never exported.";
+"settings.cloud_footer" = "Native billing and server sync for AWS, GCP, Alibaba Cloud, DigitalOcean, and Vultr. Secrets stay encrypted in Keychain and are never exported.";
 "settings.section.export" = "JSON Export & Backup";
 "settings.saved_nodes" = "Saved Nodes";
 "settings.copy_all_json" = "Copy All Servers as JSON";
@@ -331,7 +331,7 @@
 /* API Guide */
 "guide.title" = "Cloud API Setup Guide";
 "guide.security_title" = "Native Direct Connections · Keychain Encrypted";
-"guide.security_body" = "GCP, DigitalOcean, Vultr, AWS, and Alibaba Cloud are all built in natively with zero external dependencies. Always create least-privilege read-only credentials; secrets stay in your iPhone Keychain and are never exported.";
+"guide.security_body" = "AWS, GCP, Alibaba Cloud, DigitalOcean, and Vultr are all built in natively with zero external dependencies. Always create least-privilege read-only credentials; secrets stay in your iPhone Keychain and are never exported.";
 "guide.auth_label" = "Authentication";
 "guide.endpoints_label" = "Official Endpoints";
 "guide.steps_label" = "Console Setup Steps";

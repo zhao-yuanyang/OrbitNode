@@ -99,7 +99,7 @@ final class ServerStorageService: @unchecked Sendable {
             throw StorageError.emptyInput
         }
         guard let data = cleaned.data(using: .utf8) else {
-            throw StorageError.invalidJSONFormat("无法识别文本编码")
+            throw StorageError.invalidJSONFormat(L10n.isEnglish ? "Unrecognized text encoding" : "无法识别文本编码")
         }
 
         let decoder = makeDecoder()
@@ -174,13 +174,19 @@ final class ServerStorageService: @unchecked Sendable {
         if let decodingError = error as? DecodingError {
             switch decodingError {
             case .keyNotFound(let key, _):
-                return "缺少必要字段 \"\(key.stringValue)\""
+                return L10n.isEnglish
+                    ? "Missing required field \"\(key.stringValue)\""
+                    : "缺少必要字段 \"\(key.stringValue)\""
             case .typeMismatch(_, let context):
                 let path = context.codingPath.map(\.stringValue).joined(separator: ".")
-                return "字段 \"\(path)\" 类型不匹配"
+                return L10n.isEnglish
+                    ? "Type mismatch for field \"\(path)\""
+                    : "字段 \"\(path)\" 类型不匹配"
             case .valueNotFound(_, let context):
                 let path = context.codingPath.map(\.stringValue).joined(separator: ".")
-                return "字段 \"\(path)\" 不能为空"
+                return L10n.isEnglish
+                    ? "Field \"\(path)\" cannot be null"
+                    : "字段 \"\(path)\" 不能为空"
             case .dataCorrupted(let context):
                 return context.debugDescription
             @unknown default:
@@ -201,11 +207,12 @@ enum SampleServers {
             calendar.date(byAdding: .day, value: offset, to: referenceDate)
         }
 
+        let isEN = L10n.isEnglish
         return [
             ServerNode(
                 name: "Oregon Edge",
                 provider: .gcp,
-                regionName: "GCP us-west1 俄勒冈",
+                regionName: isEN ? "GCP us-west1 Oregon" : "GCP us-west1 俄勒冈",
                 latitude: 45.5946,
                 longitude: -121.1787,
                 ipAddress: "8.8.8.8",
@@ -218,13 +225,15 @@ enum SampleServers {
                 currency: .usd,
                 billingCycle: .freeTier,
                 renewalDate: nil,
-                notes: "示例节点（北美洲）：GCP Always Free e2-micro，部署轻量级个人博客与监控探针。",
+                notes: isEN
+                    ? "Sample node (North America): GCP Always Free e2-micro running a lightweight personal blog and monitoring probe."
+                    : "示例节点（北美洲）：GCP Always Free e2-micro，部署轻量级个人博客与监控探针。",
                 isSample: true
             ),
             ServerNode(
                 name: "Hong Kong Gateway",
                 provider: .aliyun,
-                regionName: "阿里云 中国香港",
+                regionName: isEN ? "Alibaba Cloud Hong Kong" : "阿里云 中国香港",
                 latitude: 22.3193,
                 longitude: 114.1694,
                 ipAddress: "1.1.1.1",
@@ -237,13 +246,15 @@ enum SampleServers {
                 currency: .cny,
                 billingCycle: .monthly,
                 renewalDate: daysFromNow(5),
-                notes: "示例节点（亚洲）：轻量应用服务器，运行 Docker Compose、Nginx 反向代理与个人 API 网关。",
+                notes: isEN
+                    ? "Sample node (Asia): Simple Application Server running Docker Compose, Nginx reverse proxy, and personal API gateway."
+                    : "示例节点（亚洲）：轻量应用服务器，运行 Docker Compose、Nginx 反向代理与个人 API 网关。",
                 isSample: true
             ),
             ServerNode(
                 name: "Frankfurt Core",
                 provider: .aws,
-                regionName: "AWS eu-central-1 法兰克福",
+                regionName: isEN ? "AWS eu-central-1 Frankfurt" : "AWS eu-central-1 法兰克福",
                 latitude: 50.1109,
                 longitude: 8.6821,
                 ipAddress: "9.9.9.9",
@@ -256,13 +267,15 @@ enum SampleServers {
                 currency: .usd,
                 billingCycle: .monthly,
                 renewalDate: daysFromNow(22),
-                notes: "示例节点（欧洲）：AWS Lightsail 实例，用于欧洲区自动化爬虫与 PostgreSQL 备份。",
+                notes: isEN
+                    ? "Sample node (Europe): AWS Lightsail instance for EU automation jobs and PostgreSQL backups."
+                    : "示例节点（欧洲）：AWS Lightsail 实例，用于欧洲区自动化爬虫与 PostgreSQL 备份。",
                 isSample: true
             ),
             ServerNode(
                 name: "Sydney Lab",
                 provider: .vultr,
-                regionName: "悉尼",
+                regionName: isEN ? "Sydney" : "悉尼",
                 latitude: -33.8688,
                 longitude: 151.2093,
                 ipAddress: "198.51.100.42",
@@ -275,7 +288,9 @@ enum SampleServers {
                 currency: .usd,
                 billingCycle: .yearly,
                 renewalDate: daysFromNow(140),
-                notes: "示例节点（大洋洲）：使用 RFC 5737 保留地址用于演示测速超时/离线状态。",
+                notes: isEN
+                    ? "Sample node (Oceania): Uses an RFC 5737 documentation IP to demonstrate timeout/offline probe states."
+                    : "示例节点（大洋洲）：使用 RFC 5737 保留地址用于演示测速超时/离线状态。",
                 isSample: true
             )
         ]

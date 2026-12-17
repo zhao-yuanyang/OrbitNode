@@ -8,17 +8,26 @@ enum DigitalOceanError: LocalizedError {
     case emptyDroplets
 
     var errorDescription: String? {
+        let isEN = L10n.isEnglish
         switch self {
         case .missingToken:
-            return "请先配置 DigitalOcean API Token。"
+            return isEN ? "Please configure your DigitalOcean API Token first." : "请先配置 DigitalOcean API Token。"
         case .unauthorized(let scopeHint):
-            return "DigitalOcean 鉴权失败（401/403）：请检查 Token 是否有效，并确认已勾选 \(scopeHint) 权限。"
+            return isEN
+                ? "DigitalOcean auth failed (401/403): verify your token and ensure \(scopeHint) scope is enabled."
+                : "DigitalOcean 鉴权失败（401/403）：请检查 Token 是否有效，并确认已勾选 \(scopeHint) 权限。"
         case .httpError(let code, let message):
-            return "DigitalOcean 接口返回错误（HTTP \(code)）：\(message)"
+            return isEN
+                ? "DigitalOcean API error (HTTP \(code)): \(message)"
+                : "DigitalOcean 接口返回错误（HTTP \(code)）：\(message)"
         case .decodingError(let detail):
-            return "解析 DigitalOcean 响应数据失败：\(detail)"
+            return isEN
+                ? "Failed to parse DigitalOcean response: \(detail)"
+                : "解析 DigitalOcean 响应数据失败：\(detail)"
         case .emptyDroplets:
-            return "当前 DigitalOcean 账号下未找到任何 Droplet 实例。"
+            return isEN
+                ? "No Droplets found in this DigitalOcean account."
+                : "当前 DigitalOcean 账号下未找到任何 Droplet 实例。"
         }
     }
 }
@@ -96,7 +105,7 @@ struct DigitalOceanService: DigitalOceanClient, Sendable {
 
         let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw DigitalOceanError.httpError(statusCode: -1, message: "无效的网络响应")
+            throw DigitalOceanError.httpError(statusCode: -1, message: L10n.isEnglish ? "Invalid network response" : "无效的网络响应")
         }
 
         switch httpResponse.statusCode {
@@ -138,7 +147,7 @@ struct DigitalOceanService: DigitalOceanClient, Sendable {
                 let uniqueID = entry.invoiceUUID ?? entry.invoiceID ?? "\(entry.date ?? "")-\(index)"
                 return DigitalOceanBillingHistoryItem(
                     id: uniqueID,
-                    description: entry.description ?? entry.type ?? "账单记录",
+                    description: entry.description ?? entry.type ?? (L10n.isEnglish ? "Billing Entry" : "账单记录"),
                     amount: entry.amount.value,
                     date: entry.date.flatMap(ServerDateParser.parse),
                     type: entry.type ?? "Entry"
@@ -173,16 +182,16 @@ struct DigitalOceanService: DigitalOceanClient, Sendable {
                 var noteParts: [String] = ["DO Droplet #\(droplet.id)"]
                 if let image = droplet.image {
                     let os = [image.distribution, image.name].compactMap { $0 }.joined(separator: " ")
-                    if !os.isEmpty { noteParts.append("系统：\(os)") }
+                    if !os.isEmpty { noteParts.append(ServerNotesLocalizer.field(.os, value: os)) }
                 }
                 if let slug = droplet.sizeSlug, !slug.isEmpty {
-                    noteParts.append("规格：\(slug)")
+                    noteParts.append(ServerNotesLocalizer.field(.spec, value: slug))
                 }
                 if let status = droplet.status, !status.isEmpty {
-                    noteParts.append("状态：\(status)")
+                    noteParts.append(ServerNotesLocalizer.field(.status, value: status))
                 }
                 if !droplet.tags.isEmpty {
-                    noteParts.append("标签：\(droplet.tags.joined(separator: ", "))")
+                    noteParts.append(ServerNotesLocalizer.field(.tags, value: droplet.tags.joined(separator: ", ")))
                 }
 
                 return ServerNode(

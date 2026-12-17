@@ -9,17 +9,28 @@ enum AWSError: LocalizedError {
     case emptyInstances(regions: [String])
 
     var errorDescription: String? {
+        let isEN = L10n.isEnglish
         switch self {
         case .missingCredentials:
-            return "请先配置 AWS IAM AccessKey ID 与 Secret Access Key。"
+            return isEN
+                ? "Please configure AWS IAM AccessKey ID and Secret Access Key first."
+                : "请先配置 AWS IAM AccessKey ID 与 Secret Access Key。"
         case .unauthorized(let detail):
-            return "AWS 鉴权或权限不足：\(detail)"
+            return isEN
+                ? "AWS auth or permission error: \(detail)"
+                : "AWS 鉴权或权限不足：\(detail)"
         case .httpError(let code, let message):
-            return "AWS 接口返回错误（HTTP \(code)）：\(message)"
+            return isEN
+                ? "AWS API error (HTTP \(code)): \(message)"
+                : "AWS 接口返回错误（HTTP \(code)）：\(message)"
         case .decodingError(let detail):
-            return "解析 AWS 响应失败：\(detail)"
+            return isEN
+                ? "Failed to parse AWS response: \(detail)"
+                : "解析 AWS 响应失败：\(detail)"
         case .emptyInstances(let regions):
-            return "在区域 \(regions.joined(separator: ", ")) 下未发现运行中的 EC2 或 Lightsail 实例。"
+            return isEN
+                ? "No running EC2 or Lightsail instances found in regions: \(regions.joined(separator: ", "))."
+                : "在区域 \(regions.joined(separator: ", ")) 下未发现运行中的 EC2 或 Lightsail 实例。"
         }
     }
 }
@@ -79,13 +90,16 @@ struct AWSService: AWSClient, Sendable {
 
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
-            throw AWSError.httpError(statusCode: -1, message: "无效的网络响应")
+            throw AWSError.httpError(statusCode: -1, message: L10n.isEnglish ? "Invalid network response" : "无效的网络响应")
         }
 
         guard (200...299).contains(http.statusCode) else {
             let msg = Self.extractAWSErrorMessage(from: data) ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
             if http.statusCode == 401 || http.statusCode == 403 {
-                throw AWSError.unauthorized(detail: "\(msg)（请确认 IAM 已授予 ce:GetCostAndUsage 且已开启 Cost Explorer）")
+                let hint = L10n.isEnglish
+                    ? " (ensure IAM grants ce:GetCostAndUsage and Cost Explorer is enabled)"
+                    : "（请确认 IAM 已授予 ce:GetCostAndUsage 且已开启 Cost Explorer）"
+                throw AWSError.unauthorized(detail: "\(msg)\(hint)")
             }
             throw AWSError.httpError(statusCode: http.statusCode, message: msg)
         }
@@ -158,7 +172,7 @@ struct AWSService: AWSClient, Sendable {
 
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
-            throw AWSError.httpError(statusCode: -1, message: "无效响应")
+            throw AWSError.httpError(statusCode: -1, message: L10n.isEnglish ? "Invalid response" : "无效响应")
         }
         guard (200...299).contains(http.statusCode) else {
             let msg = Self.extractAWSErrorMessage(from: data) ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
@@ -188,7 +202,7 @@ struct AWSService: AWSClient, Sendable {
 
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
-            throw AWSError.httpError(statusCode: -1, message: "无效响应")
+            throw AWSError.httpError(statusCode: -1, message: L10n.isEnglish ? "Invalid response" : "无效响应")
         }
         guard (200...299).contains(http.statusCode) else {
             let msg = Self.extractAWSErrorMessage(from: data) ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
@@ -353,9 +367,9 @@ struct AWSService: AWSClient, Sendable {
                     ?? ""
 
                 var notes: [String] = ["AWS Lightsail #\(region)/\(item.name)"]
-                if let bp = item.blueprintName, !bp.isEmpty { notes.append("镜像：\(bp)") }
-                if let bundle = item.bundleId, !bundle.isEmpty { notes.append("套餐：\(bundle)") }
-                if let state = item.state?.name, !state.isEmpty { notes.append("状态：\(state)") }
+                if let bp = item.blueprintName, !bp.isEmpty { notes.append(ServerNotesLocalizer.field(.image, value: bp)) }
+                if let bundle = item.bundleId, !bundle.isEmpty { notes.append(ServerNotesLocalizer.field(.plan, value: bundle)) }
+                if let state = item.state?.name, !state.isEmpty { notes.append(ServerNotesLocalizer.field(.status, value: state)) }
 
                 let estimatedPrice = estimateLightsailMonthlyPrice(bundleId: item.bundleId ?? "")
 
@@ -398,10 +412,10 @@ struct AWSService: AWSClient, Sendable {
             let specs = estimateEC2Specs(instanceType: raw.instanceType)
 
             var notes: [String] = ["AWS EC2 #\(raw.instanceId)"]
-            if !raw.availabilityZone.isEmpty { notes.append("可用区：\(raw.availabilityZone)") }
-            if !raw.instanceType.isEmpty { notes.append("机型：\(raw.instanceType)") }
-            if !raw.state.isEmpty { notes.append("状态：\(raw.state)") }
-            if raw.publicIP.isEmpty && !raw.privateIP.isEmpty { notes.append("仅内网 IP：\(raw.privateIP)") }
+            if !raw.availabilityZone.isEmpty { notes.append(ServerNotesLocalizer.field(.zone, value: raw.availabilityZone)) }
+            if !raw.instanceType.isEmpty { notes.append(ServerNotesLocalizer.field(.machine, value: raw.instanceType)) }
+            if !raw.state.isEmpty { notes.append(ServerNotesLocalizer.field(.status, value: raw.state)) }
+            if raw.publicIP.isEmpty && !raw.privateIP.isEmpty { notes.append(ServerNotesLocalizer.field(.privateIPOnly, value: raw.privateIP)) }
 
             return ServerNode(
                 name: name,

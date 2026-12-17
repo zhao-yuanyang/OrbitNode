@@ -113,11 +113,11 @@ final class CloudBillingViewModel: ObservableObject {
 
     var configuredProviderNames: [String] {
         var list: [String] = []
-        if isGCPComputeConfigured { list.append("GCP") }
-        if isDigitalOceanConfigured { list.append("DO") }
         if isAWSConfigured { list.append("AWS") }
-        if isVultrConfigured { list.append("Vultr") }
+        if isGCPComputeConfigured { list.append("GCP") }
         if isAliyunConfigured { list.append(CloudProvider.aliyun.shortCode) }
+        if isDigitalOceanConfigured { list.append("DO") }
+        if isVultrConfigured { list.append("Vultr") }
         return list
     }
 
@@ -534,7 +534,7 @@ final class CloudBillingViewModel: ObservableObject {
                 if let geo = result {
                     updated[index].latitude = geo.latitude
                     updated[index].longitude = geo.longitude
-                    updated[index].regionName = geo.displayRegionName
+                    updated[index].regionName = RegionPreset.localizeRegionName(geo.displayRegionName)
                 }
             }
         }

@@ -12,23 +12,28 @@ enum GCPBillingError: LocalizedError {
     case decodingError(String)
 
     var errorDescription: String? {
+        let isEN = L10n.isEnglish
         switch self {
         case .missingCredentials:
-            return "请先配置 GCP Service Account JSON 与 BigQuery 账单表名。"
+            return isEN
+                ? "Please configure GCP Service Account JSON and BigQuery billing table FQN first."
+                : "请先配置 GCP Service Account JSON 与 BigQuery 账单表名。"
         case .invalidServiceAccountJSON(let detail):
-            return "Service Account JSON 无效：\(detail)"
+            return isEN ? "Invalid Service Account JSON: \(detail)" : "Service Account JSON 无效：\(detail)"
         case .invalidTableName:
-            return "BigQuery 账单表名格式无效，请使用 project.dataset.table 格式（如 my-proj.billing_export.gcp_billing_export_v1_XXXXXX）。"
+            return isEN
+                ? "Invalid BigQuery table FQN. Use project.dataset.table format (e.g. my-proj.billing_export.gcp_billing_export_v1_XXXXXX)."
+                : "BigQuery 账单表名格式无效，请使用 project.dataset.table 格式（如 my-proj.billing_export.gcp_billing_export_v1_XXXXXX）。"
         case .invalidPrivateKey(let detail):
-            return "解析 GCP RSA 私钥失败：\(detail)"
+            return isEN ? "Failed to parse GCP RSA private key: \(detail)" : "解析 GCP RSA 私钥失败：\(detail)"
         case .jwtSigningFailed(let detail):
-            return "生成 OAuth2 JWT 签名失败：\(detail)"
+            return isEN ? "Failed to sign OAuth2 JWT: \(detail)" : "生成 OAuth2 JWT 签名失败：\(detail)"
         case .oauthError(let code, let message):
-            return "GCP OAuth2 鉴权失败（HTTP \(code)）：\(message)"
+            return isEN ? "GCP OAuth2 auth failed (HTTP \(code)): \(message)" : "GCP OAuth2 鉴权失败（HTTP \(code)）：\(message)"
         case .bigQueryError(let code, let message):
-            return "GCP BigQuery 查询失败（HTTP \(code)）：\(message)"
+            return isEN ? "GCP BigQuery query failed (HTTP \(code)): \(message)" : "GCP BigQuery 查询失败（HTTP \(code)）：\(message)"
         case .decodingError(let detail):
-            return "解析 BigQuery 账单结果失败：\(detail)"
+            return isEN ? "Failed to parse BigQuery billing response: \(detail)" : "解析 BigQuery 账单结果失败：\(detail)"
         }
     }
 }
@@ -50,15 +55,15 @@ struct GCPBillingService: GCPBillingClient, Sendable {
     static func parseServiceAccountJSON(_ rawJSON: String) throws -> GCPServiceAccountKey {
         let trimmed = rawJSON.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let data = trimmed.data(using: .utf8), !trimmed.isEmpty else {
-            throw GCPBillingError.invalidServiceAccountJSON("内容为空")
+            throw GCPBillingError.invalidServiceAccountJSON(L10n.isEnglish ? "Empty content" : "内容为空")
         }
         do {
             let key = try JSONDecoder().decode(GCPServiceAccountKey.self, from: data)
             guard !key.clientEmail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw GCPBillingError.invalidServiceAccountJSON("缺少 client_email")
+                throw GCPBillingError.invalidServiceAccountJSON(L10n.isEnglish ? "Missing client_email" : "缺少 client_email")
             }
             guard !key.privateKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw GCPBillingError.invalidServiceAccountJSON("缺少 private_key")
+                throw GCPBillingError.invalidServiceAccountJSON(L10n.isEnglish ? "Missing private_key" : "缺少 private_key")
             }
             // 提前校验私钥结构，尽早给出明确反馈
             _ = try makeRSASecKey(fromPEM: key.privateKey)
@@ -99,7 +104,7 @@ struct GCPBillingService: GCPBillingClient, Sendable {
             : config.queryProjectId.trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard !projectId.isEmpty else {
-            throw GCPBillingError.invalidServiceAccountJSON("未找到有效的 GCP Project ID")
+            throw GCPBillingError.invalidServiceAccountJSON(L10n.isEnglish ? "No valid GCP Project ID found" : "未找到有效的 GCP Project ID")
         }
 
         let jwt = try Self.makeSignedJWT(for: serviceAccount)
@@ -112,7 +117,7 @@ struct GCPBillingService: GCPBillingClient, Sendable {
         let sql = Self.buildCurrentMonthSQL(tableFQN: tableFQN)
         let queryURLString = "https://bigquery.googleapis.com/bigquery/v2/projects/\(projectId)/queries"
         guard let queryURL = URL(string: queryURLString) else {
-            throw GCPBillingError.invalidServiceAccountJSON("Project ID 包含非法字符")
+            throw GCPBillingError.invalidServiceAccountJSON(L10n.isEnglish ? "Project ID contains invalid characters" : "Project ID 包含非法字符")
         }
 
         var request = URLRequest(url: queryURL)
@@ -130,7 +135,7 @@ struct GCPBillingService: GCPBillingClient, Sendable {
 
         let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw GCPBillingError.bigQueryError(statusCode: -1, message: "无效的网络响应")
+            throw GCPBillingError.bigQueryError(statusCode: -1, message: L10n.isEnglish ? "Invalid network response" : "无效的网络响应")
         }
 
         guard (200...299).contains(httpResponse.statusCode) else {
@@ -156,7 +161,7 @@ struct GCPBillingService: GCPBillingClient, Sendable {
             ? "https://oauth2.googleapis.com/token"
             : tokenURI
         guard let url = URL(string: resolvedURI) else {
-            throw GCPBillingError.oauthError(statusCode: -1, message: "无效的 token_uri")
+            throw GCPBillingError.oauthError(statusCode: -1, message: L10n.isEnglish ? "Invalid token_uri" : "无效的 token_uri")
         }
 
         var request = URLRequest(url: url)
@@ -173,7 +178,7 @@ struct GCPBillingService: GCPBillingClient, Sendable {
 
         let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw GCPBillingError.oauthError(statusCode: -1, message: "无效的网络响应")
+            throw GCPBillingError.oauthError(statusCode: -1, message: L10n.isEnglish ? "Invalid network response" : "无效的网络响应")
         }
 
         guard (200...299).contains(httpResponse.statusCode) else {
@@ -189,7 +194,10 @@ struct GCPBillingService: GCPBillingClient, Sendable {
         do {
             return try JSONDecoder().decode(TokenResponse.self, from: data).accessToken
         } catch {
-            throw GCPBillingError.oauthError(statusCode: httpResponse.statusCode, message: "响应缺少 access_token")
+            throw GCPBillingError.oauthError(
+                statusCode: httpResponse.statusCode,
+                message: L10n.isEnglish ? "Missing access_token in response" : "响应缺少 access_token"
+            )
         }
     }
 
@@ -218,7 +226,7 @@ struct GCPBillingService: GCPBillingClient, Sendable {
         let signingInput = "\(base64URLEncode(headerData)).\(base64URLEncode(claimsData))"
 
         guard let inputData = signingInput.data(using: .utf8) else {
-            throw GCPBillingError.jwtSigningFailed("JWT 载荷编码失败")
+            throw GCPBillingError.jwtSigningFailed(L10n.isEnglish ? "Failed to encode JWT payload" : "JWT 载荷编码失败")
         }
 
         let secKey = try makeRSASecKey(fromPEM: key.privateKey)
@@ -229,7 +237,8 @@ struct GCPBillingService: GCPBillingClient, Sendable {
             inputData as CFData,
             &cfError
         ) as Data? else {
-            let msg = cfError?.takeRetainedValue().localizedDescription ?? "SecKeyCreateSignature 返回空"
+            let msg = cfError?.takeRetainedValue().localizedDescription
+                ?? (L10n.isEnglish ? "SecKeyCreateSignature returned empty" : "SecKeyCreateSignature 返回空")
             throw GCPBillingError.jwtSigningFailed(msg)
         }
 
@@ -251,7 +260,7 @@ struct GCPBillingService: GCPBillingClient, Sendable {
             .replacingOccurrences(of: "\\s+", with: "", options: .regularExpression)
 
         guard let derData = Data(base64Encoded: base64Body), !derData.isEmpty else {
-            throw GCPBillingError.invalidPrivateKey("PEM Base64 解码失败")
+            throw GCPBillingError.invalidPrivateKey(L10n.isEnglish ? "Failed to decode PEM Base64" : "PEM Base64 解码失败")
         }
 
         let pkcs1Data: Data
@@ -271,7 +280,8 @@ struct GCPBillingService: GCPBillingClient, Sendable {
 
         var cfError: Unmanaged<CFError>?
         guard let secKey = SecKeyCreateWithData(pkcs1Data as CFData, attributes as CFDictionary, &cfError) else {
-            let reason = cfError?.takeRetainedValue().localizedDescription ?? "密钥格式不被 SecKey 支持"
+            let reason = cfError?.takeRetainedValue().localizedDescription
+                ?? (L10n.isEnglish ? "Key format unsupported by SecKey" : "密钥格式不被 SecKey 支持")
             throw GCPBillingError.invalidPrivateKey(reason)
         }
         return secKey
@@ -284,26 +294,26 @@ struct GCPBillingService: GCPBillingClient, Sendable {
 
         // 外层 SEQUENCE (PrivateKeyInfo)
         guard try readTag(0x30, from: bytes, offset: &offset) != nil else {
-            throw GCPBillingError.invalidPrivateKey("缺少 PKCS#8 外层 SEQUENCE")
+            throw GCPBillingError.invalidPrivateKey(L10n.isEnglish ? "Missing PKCS#8 outer SEQUENCE" : "缺少 PKCS#8 外层 SEQUENCE")
         }
         // version INTEGER
         guard let versionLen = try readTag(0x02, from: bytes, offset: &offset),
               offset + versionLen <= bytes.count else {
-            throw GCPBillingError.invalidPrivateKey("缺少 PKCS#8 version 字段")
+            throw GCPBillingError.invalidPrivateKey(L10n.isEnglish ? "Missing PKCS#8 version" : "缺少 PKCS#8 version 字段")
         }
         offset += versionLen
 
         // privateKeyAlgorithm SEQUENCE
         guard let algLen = try readTag(0x30, from: bytes, offset: &offset),
               offset + algLen <= bytes.count else {
-            throw GCPBillingError.invalidPrivateKey("缺少 PKCS#8 AlgorithmIdentifier")
+            throw GCPBillingError.invalidPrivateKey(L10n.isEnglish ? "Missing PKCS#8 AlgorithmIdentifier" : "缺少 PKCS#8 AlgorithmIdentifier")
         }
         offset += algLen
 
         // privateKey OCTET STRING
         guard let keyLen = try readTag(0x04, from: bytes, offset: &offset),
               offset + keyLen <= bytes.count else {
-            throw GCPBillingError.invalidPrivateKey("缺少 PKCS#8 OCTET STRING 私钥主体")
+            throw GCPBillingError.invalidPrivateKey(L10n.isEnglish ? "Missing PKCS#8 OCTET STRING key body" : "缺少 PKCS#8 OCTET STRING 私钥主体")
         }
 
         return Data(bytes[offset..<(offset + keyLen)])
@@ -315,7 +325,7 @@ struct GCPBillingService: GCPBillingClient, Sendable {
         }
         offset += 1
         guard offset < bytes.count else {
-            throw GCPBillingError.invalidPrivateKey("DER 长度截断")
+            throw GCPBillingError.invalidPrivateKey(L10n.isEnglish ? "Truncated DER length" : "DER 长度截断")
         }
         let firstLenByte = bytes[offset]
         offset += 1
@@ -326,7 +336,7 @@ struct GCPBillingService: GCPBillingClient, Sendable {
 
         let lengthByteCount = Int(firstLenByte & 0x7F)
         guard lengthByteCount > 0, lengthByteCount <= 4, offset + lengthByteCount <= bytes.count else {
-            throw GCPBillingError.invalidPrivateKey("DER 扩展长度无效")
+            throw GCPBillingError.invalidPrivateKey(L10n.isEnglish ? "Invalid DER extended length" : "DER 扩展长度无效")
         }
 
         var length = 0

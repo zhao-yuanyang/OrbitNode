@@ -8,17 +8,26 @@ enum VultrError: LocalizedError {
     case emptyInstances
 
     var errorDescription: String? {
+        let isEN = L10n.isEnglish
         switch self {
         case .missingAPIKey:
-            return "请先配置 Vultr API Key。"
+            return isEN ? "Please configure your Vultr API Key first." : "请先配置 Vultr API Key。"
         case .unauthorized:
-            return "Vultr 鉴权失败（401/403）：请检查 API Key 是否有效，并确认 Vultr Access Control（IP 白名单）允许当前网络访问。"
+            return isEN
+                ? "Vultr auth failed (401/403): verify your API Key and check Vultr Access Control (IP allowlist)."
+                : "Vultr 鉴权失败（401/403）：请检查 API Key 是否有效，并确认 Vultr Access Control（IP 白名单）允许当前网络访问。"
         case .httpError(let code, let message):
-            return "Vultr 接口返回错误（HTTP \(code)）：\(message)"
+            return isEN
+                ? "Vultr API error (HTTP \(code)): \(message)"
+                : "Vultr 接口返回错误（HTTP \(code)）：\(message)"
         case .decodingError(let detail):
-            return "解析 Vultr 响应数据失败：\(detail)"
+            return isEN
+                ? "Failed to parse Vultr response: \(detail)"
+                : "解析 Vultr 响应数据失败：\(detail)"
         case .emptyInstances:
-            return "当前 Vultr 账号下未找到任何服务器实例。"
+            return isEN
+                ? "No server instances found in this Vultr account."
+                : "当前 Vultr 账号下未找到任何服务器实例。"
         }
     }
 }
@@ -122,7 +131,7 @@ struct VultrService: VultrClient, Sendable {
 
         let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw VultrError.httpError(statusCode: -1, message: "无效的网络响应")
+            throw VultrError.httpError(statusCode: -1, message: L10n.isEnglish ? "Invalid network response" : "无效的网络响应")
         }
 
         switch httpResponse.statusCode {
@@ -174,7 +183,7 @@ struct VultrService: VultrClient, Sendable {
             return dto.billingHistory.map { entry in
                 VultrBillingHistoryItem(
                     id: "\(entry.id)",
-                    description: entry.description ?? entry.type ?? "账单记录",
+                    description: entry.description ?? entry.type ?? (L10n.isEnglish ? "Billing Entry" : "账单记录"),
                     amount: entry.amount ?? 0,
                     date: entry.date.flatMap(ServerDateParser.parse),
                     type: entry.type ?? "charge"
@@ -213,10 +222,10 @@ struct VultrService: VultrClient, Sendable {
             let monthlyPrice = item.plan.flatMap { planMonthlyCost[$0] } ?? 0
 
             var noteParts: [String] = ["Vultr #\(item.id)"]
-            if let os = item.os, !os.isEmpty { noteParts.append("系统：\(os)") }
-            if let plan = item.plan, !plan.isEmpty { noteParts.append("套餐：\(plan)") }
-            if let status = item.powerStatus ?? item.status, !status.isEmpty { noteParts.append("状态：\(status)") }
-            if let tags = item.tags, !tags.isEmpty { noteParts.append("标签：\(tags.joined(separator: ", "))") }
+            if let os = item.os, !os.isEmpty { noteParts.append(ServerNotesLocalizer.field(.os, value: os)) }
+            if let plan = item.plan, !plan.isEmpty { noteParts.append(ServerNotesLocalizer.field(.plan, value: plan)) }
+            if let status = item.powerStatus ?? item.status, !status.isEmpty { noteParts.append(ServerNotesLocalizer.field(.status, value: status)) }
+            if let tags = item.tags, !tags.isEmpty { noteParts.append(ServerNotesLocalizer.field(.tags, value: tags.joined(separator: ", "))) }
 
             return ServerNode(
                 name: name,

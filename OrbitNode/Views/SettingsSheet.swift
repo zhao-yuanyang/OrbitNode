@@ -33,9 +33,9 @@ struct SettingsSheet: View {
                     // 0. 界面语言（支持跟随系统 / 简体中文 / English 即时切换）
                     Section {
                         Picker(L10n.tr("language.picker"), selection: $languageManager.language) {
-                            ForEach(AppLanguage.allCases) { option in
-                                Text(option.displayName).tag(option)
-                            }
+                            Text("language.system").tag(AppLanguage.system)
+                            Text(verbatim: "简体中文").tag(AppLanguage.zhHans)
+                            Text(verbatim: "English").tag(AppLanguage.english)
                         }
                         .pickerStyle(.segmented)
                         .onChange(of: languageManager.language) { _, _ in
@@ -164,11 +164,11 @@ struct SettingsSheet: View {
                     // 3. JSON 批量导入
                     Section {
                         Picker(L10n.tr("settings.import_mode"), selection: $importMode) {
-                            ForEach(ImportMode.allCases) { mode in
-                                Text(mode.displayName).tag(mode)
-                            }
+                            Text("settings.import_append").tag(ImportMode.append)
+                            Text("settings.import_replace").tag(ImportMode.replace)
                         }
                         .pickerStyle(.segmented)
+                        .id("import-mode-\(languageManager.effectiveLocale.identifier)")
 
                         HStack(spacing: 10) {
                             Button {
@@ -361,7 +361,7 @@ struct SettingsSheet: View {
     }
 
     private var appMarketingVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.1"
     }
 
     private func validateAndPrepareImport() {

@@ -8,14 +8,14 @@ struct CloudAPIGuideSheet: View {
     @State private var copiedToast: ToastItem?
     @State private var toastTask: Task<Void, Never>?
 
-    init(initialProvider: CloudProvider = .gcp) {
-        let supported: [CloudProvider] = [.gcp, .digitalOcean, .vultr, .aws, .aliyun]
-        let resolved = supported.contains(initialProvider) ? initialProvider : .gcp
+    init(initialProvider: CloudProvider = .aws) {
+        let supported = CloudProvider.integratedProviders
+        let resolved = supported.contains(initialProvider) ? initialProvider : .aws
         _selectedProvider = State(initialValue: resolved)
     }
 
     private var supportedProviders: [CloudProvider] {
-        [.gcp, .digitalOcean, .vultr, .aws, .aliyun]
+        CloudProvider.integratedProviders
     }
 
     var body: some View {

@@ -5,6 +5,19 @@ Versioning follows [Semantic Versioning](https://semver.org/) paired with the **
 
 ---
 
+## [1.0.1] "Kármán" — 2026-12-17
+
+### Improved
+- **Persistent Last Globe Camera**: OrbitNode now remembers your last 3D globe position, zoom distance, heading, and pitch when leaving or terminating the app and restores it on the next launch.
+- **Spherical Centroid Auto-Fit Button**: Tapping the top-right globe button now finds the optimal 3D globe viewpoint covering the maximum number of current servers within Apple MapKit's latitude-dependent altitude limits (`~40,000 km × cos(lat)`) and portrait viewport aspect ratio so nodes and labels stay comfortably in view.
+
+### Fixed
+- **Instant Language Switching for Segmented Controls**: Fixed Batch JSON Import mode (`Append & Merge` / `Replace All`) and Display Language segmented controls in Settings retaining cached Chinese segment labels after hot-switching to English until an app restart.
+- **Locale-Aware IP Geolocation Country Names**: Fixed `IPGeoLocationService` using the device system locale (`Locale.current`) instead of OrbitNode's active in-app language when formatting ISO country codes (preventing Chinese country names such as `"美国"` from appearing in English mode).
+- **Dynamic Bilingual Server Locations & Structured Notes**: Added live bidirectional localization for persisted server locations (`regionName`), structured cloud-sync notes (`Project`, `Zone`, `Machine`, `Spec`, `OS`, `Image`, `Plan`, `Status`, `Tags`, `Private IP only`), built-in sample server descriptions, and cloud/storage error messages so English mode displays no residual Chinese text even for previously saved servers.
+
+---
+
 ## [1.0.0] "Kármán" — 2026-12-16
 
 Initial public milestone release of **OrbitNode** (iOS 17.0+, iPhone portrait, zero third-party dependencies, free Apple ID self-signing compatible).

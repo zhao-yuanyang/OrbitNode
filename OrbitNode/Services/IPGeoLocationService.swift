@@ -37,7 +37,7 @@ struct IPGeoLocationResult: Equatable, Sendable {
         guard trimmed.count == 2, trimmed == trimmed.uppercased() else {
             return trimmed
         }
-        return Locale.current.localizedString(forRegionCode: trimmed) ?? trimmed
+        return L10n.currentLanguage.effectiveLocale.localizedString(forRegionCode: trimmed) ?? trimmed
     }
 }
 
@@ -89,7 +89,7 @@ struct IPGeoLocationService: IPGeoLocating, Sendable {
             throw IPGeoLocationError.privateOrReservedIP(targetIP)
         }
 
-        var lastError = "所有定位服务暂时不可用"
+        var lastError = L10n.isEnglish ? "All geolocation services are temporarily unavailable" : "所有定位服务暂时不可用"
 
         // 1. 优先：ipinfo.io（HTTPS，支持 RFC 8805 云厂商官方 Geofeed，GCP/AWS/DO 机房准确度最高）
         if let result = await tryQuery(
@@ -145,7 +145,7 @@ struct IPGeoLocationService: IPGeoLocating, Sendable {
         do {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-                onError("服务返回异常状态")
+                onError(L10n.isEnglish ? "Unexpected HTTP status" : "服务返回异常状态")
                 return nil
             }
             return try parser(data)
@@ -173,14 +173,14 @@ struct IPGeoLocationService: IPGeoLocating, Sendable {
             throw IPGeoLocationError.privateOrReservedIP(dto.ip ?? fallbackIP)
         }
         guard let loc = dto.loc else {
-            throw IPGeoLocationError.lookupFailed("ipinfo.io 未返回 loc 坐标")
+            throw IPGeoLocationError.lookupFailed(L10n.isEnglish ? "ipinfo.io did not return coordinates" : "ipinfo.io 未返回 loc 坐标")
         }
         let coords = loc.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         guard coords.count == 2,
               let lat = Double(coords[0]),
               let lon = Double(coords[1]),
               isValidCoordinate(lat: lat, lon: lon) else {
-            throw IPGeoLocationError.lookupFailed("ipinfo.io 坐标格式无效")
+            throw IPGeoLocationError.lookupFailed(L10n.isEnglish ? "ipinfo.io returned invalid coordinates" : "ipinfo.io 坐标格式无效")
         }
 
         return IPGeoLocationResult(
@@ -229,7 +229,7 @@ struct IPGeoLocationService: IPGeoLocating, Sendable {
               let lat = loc.latitude,
               let lon = loc.longitude,
               isValidCoordinate(lat: lat, lon: lon) else {
-            throw IPGeoLocationError.lookupFailed("ipapi.is 未返回有效经纬度")
+            throw IPGeoLocationError.lookupFailed(L10n.isEnglish ? "ipapi.is did not return valid coordinates" : "ipapi.is 未返回有效经纬度")
         }
 
         return IPGeoLocationResult(
@@ -259,10 +259,10 @@ struct IPGeoLocationService: IPGeoLocating, Sendable {
 
         let dto = try JSONDecoder().decode(DTO.self, from: data)
         if dto.success == false {
-            throw IPGeoLocationError.lookupFailed(dto.message ?? "ipwho.is 查询未命中")
+            throw IPGeoLocationError.lookupFailed(dto.message ?? (L10n.isEnglish ? "ipwho.is lookup missed" : "ipwho.is 查询未命中"))
         }
         guard let lat = dto.latitude, let lon = dto.longitude, isValidCoordinate(lat: lat, lon: lon) else {
-            throw IPGeoLocationError.lookupFailed("未返回有效经纬度")
+            throw IPGeoLocationError.lookupFailed(L10n.isEnglish ? "No valid coordinates returned" : "未返回有效经纬度")
         }
 
         return IPGeoLocationResult(
@@ -296,7 +296,7 @@ struct IPGeoLocationService: IPGeoLocating, Sendable {
         guard let latStr = dto.latitude, let lonStr = dto.longitude,
               let lat = Double(latStr), let lon = Double(lonStr),
               isValidCoordinate(lat: lat, lon: lon) else {
-            throw IPGeoLocationError.lookupFailed("geojs.io 未返回有效经纬度")
+            throw IPGeoLocationError.lookupFailed(L10n.isEnglish ? "geojs.io did not return valid coordinates" : "geojs.io 未返回有效经纬度")
         }
 
         return IPGeoLocationResult(
@@ -330,10 +330,10 @@ struct IPGeoLocationService: IPGeoLocating, Sendable {
 
         let dto = try JSONDecoder().decode(DTO.self, from: data)
         if dto.error == true {
-            throw IPGeoLocationError.lookupFailed(dto.reason ?? "ipapi.co 查询失败")
+            throw IPGeoLocationError.lookupFailed(dto.reason ?? (L10n.isEnglish ? "ipapi.co lookup failed" : "ipapi.co 查询失败"))
         }
         guard let lat = dto.latitude, let lon = dto.longitude, isValidCoordinate(lat: lat, lon: lon) else {
-            throw IPGeoLocationError.lookupFailed("ipapi.co 未返回有效经纬度")
+            throw IPGeoLocationError.lookupFailed(L10n.isEnglish ? "ipapi.co did not return valid coordinates" : "ipapi.co 未返回有效经纬度")
         }
 
         return IPGeoLocationResult(

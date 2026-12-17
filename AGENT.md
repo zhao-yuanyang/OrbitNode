@@ -102,7 +102,7 @@ OrbitNode/
 
 ### 3.7 Versioning & Orbital Altitude Codename System
 - OrbitNode follows **Semantic Versioning (`MAJOR.MINOR.PATCH`)** paired with the **Orbital Altitude Codename System**:
-  - `v1.0.x` — **`Kármán`** (Kármán line, initial orbital launch — current release `v1.0.0`)
+  - `v1.0.x` — **`Kármán`** (Kármán line, initial orbital launch — current release `v1.0.1`)
   - `v1.1.x` — **`Perigee`**
   - `v1.2.x` — **`Apogee`**
   - `v1.3.x` — **`Helios`**

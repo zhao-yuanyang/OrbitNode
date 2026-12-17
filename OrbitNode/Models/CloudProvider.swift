@@ -1,12 +1,17 @@
 import SwiftUI
 
 enum CloudProvider: String, CaseIterable, Codable, Identifiable, Sendable {
-    case gcp = "GCP"
-    case digitalOcean = "DigitalOcean"
     case aws = "AWS"
-    case vultr = "Vultr"
+    case gcp = "GCP"
     case aliyun = "阿里云"
+    case digitalOcean = "DigitalOcean"
+    case vultr = "Vultr"
     case other = "其他"
+
+    /// 默认一等内置云厂商排序（大型公有云在前，独立 VPS 厂商在后）
+    static let integratedProviders: [CloudProvider] = [
+        .aws, .gcp, .aliyun, .digitalOcean, .vultr
+    ]
 
     var id: String { rawValue }
 

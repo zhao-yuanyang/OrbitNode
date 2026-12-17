@@ -1,4 +1,6 @@
+import MapKit
 import Security
+import SwiftUI
 import XCTest
 @testable import OrbitNode
 
@@ -811,6 +813,10 @@ final class OrbitNodeTests: XCTestCase {
 
     @MainActor
     func testServerFormAndCloudSyncUseIPGeoLocation() async {
+        let originalLang = L10n.currentLanguage
+        defer { L10n.currentLanguage = originalLang }
+        L10n.currentLanguage = .english
+
         struct MockLocator: IPGeoLocating {
             func locate(hostOrIP: String) async throws -> IPGeoLocationResult {
                 if hostOrIP == "45.76.10.20" {
@@ -878,6 +884,180 @@ final class OrbitNodeTests: XCTestCase {
         XCTAssertEqual(CloudProvider.aliyun.displayName, "阿里云")
         XCTAssertEqual(BillingCycle.monthly.displayName, "月付")
         XCTAssertEqual(L10n.tr("drawer.title"), "服务器列表")
+    }
+
+    @MainActor
+    func testLocalizedRegionNameNotesAndGeoIPFollowAppLanguage() {
+        let originalLang = L10n.currentLanguage
+        defer { L10n.currentLanguage = originalLang }
+
+        // 1. GeoIP ISO 国家码跟随 App 语言而非系统 Locale
+        let geoResult = IPGeoLocationResult(
+            resolvedIP: "34.82.10.20",
+            latitude: 45.5946,
+            longitude: -121.1787,
+            city: "The Dalles",
+            region: "Oregon",
+            country: "US",
+            isp: "Google LLC"
+        )
+        L10n.currentLanguage = .english
+        XCTAssertEqual(geoResult.displayRegionName, "The Dalles, Oregon, United States")
+        L10n.currentLanguage = .zhHans
+        XCTAssertEqual(geoResult.displayRegionName, "The Dalles, Oregon, 美国")
+
+        // 2. 历史已持久化节点的位置名称与结构化备注在英文模式下无中文残留
+        let legacyGCP = ServerNode(
+            name: "oregon-vm",
+            provider: .gcp,
+            regionName: "The Dalles, Oregon, 美国",
+            latitude: 45.5946,
+            longitude: -121.1787,
+            ipAddress: "34.82.10.20",
+            notes: "GCP VM #555123456 | 项目：demo-proj | 可用区：us-west1-b | 机型：e2-micro | 状态：RUNNING | 标签：env=prod"
+        )
+        let legacyDO = ServerNode(
+            name: "sgp-droplet",
+            provider: .digitalOcean,
+            regionName: "DigitalOcean SGP1 新加坡",
+            latitude: 1.3521,
+            longitude: 103.8198,
+            ipAddress: "128.199.10.20",
+            notes: "DO Droplet #9876543 | 系统：Ubuntu 24.04 x64 | 规格：s-2vcpu-2gb | 状态：active | 标签：prod, api"
+        )
+
+        L10n.currentLanguage = .english
+        XCTAssertEqual(legacyGCP.localizedRegionName, "The Dalles, Oregon, United States")
+        XCTAssertEqual(
+            legacyGCP.localizedNotes,
+            "GCP VM #555123456 | Project: demo-proj | Zone: us-west1-b | Machine: e2-micro | Status: RUNNING | Tags: env=prod"
+        )
+        XCTAssertEqual(legacyDO.localizedRegionName, "DigitalOcean SGP1 Singapore")
+        XCTAssertEqual(
+            legacyDO.localizedNotes,
+            "DO Droplet #9876543 | OS: Ubuntu 24.04 x64 | Spec: s-2vcpu-2gb | Status: active | Tags: prod, api"
+        )
+        XCTAssertEqual(CloudBillingViewModel.extractCloudInstanceTag(from: legacyGCP.localizedNotes), "GCP VM #555123456")
+        XCTAssertEqual(CloudBillingViewModel.extractCloudInstanceTag(from: legacyDO.localizedNotes), "DO Droplet #9876543")
+
+        // 确保示例节点在英文模式下不含任何中文字符
+        let sampleNodes = SampleServers.makeDefault()
+        for sample in sampleNodes {
+            let hasRegionCJK = sample.localizedRegionName.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
+            let hasNotesCJK = sample.localizedNotes.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
+            XCTAssertFalse(hasRegionCJK, "Sample region unexpectedly contains CJK: \(sample.localizedRegionName)")
+            XCTAssertFalse(hasNotesCJK, "Sample notes unexpectedly contain CJK: \(sample.localizedNotes)")
+        }
+
+        // 切回中文模式时反向本地化也正常生效
+        L10n.currentLanguage = .zhHans
+        let englishSaved = ServerNode(
+            name: "en-vm",
+            provider: .gcp,
+            regionName: "The Dalles, Oregon, United States",
+            latitude: 45.5946,
+            longitude: -121.1787,
+            ipAddress: "34.82.10.20",
+            notes: "GCP VM #555123456 | Project: demo-proj | Zone: us-west1-b | Machine: e2-micro | Status: RUNNING | Tags: env=prod"
+        )
+        XCTAssertEqual(englishSaved.localizedRegionName, "The Dalles, Oregon, 美国")
+        XCTAssertEqual(
+            englishSaved.localizedNotes,
+            "GCP VM #555123456 | 项目：demo-proj | 可用区：us-west1-b | 机型：e2-micro | 状态：RUNNING | 标签：env=prod"
+        )
+    }
+
+    func testDefaultCloudProviderOrder() {
+        XCTAssertEqual(
+            CloudProvider.integratedProviders,
+            [.aws, .gcp, .aliyun, .digitalOcean, .vultr]
+        )
+        XCTAssertEqual(
+            CloudProvider.allCases,
+            [.aws, .gcp, .aliyun, .digitalOcean, .vultr, .other]
+        )
+    }
+
+    @MainActor
+    func testSphericalCentroidOverviewCameraAndCameraPersistence() {
+        let (storage, tempDir, defaults, suiteName) = makeTempStorage()
+        defer {
+            try? FileManager.default.removeItem(at: tempDir)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        // 1. 跨太平洋（东京 + 俄勒冈）应算出北太平洋球面质心（经度靠近 ±180°，而非算术平均落到欧洲）
+        let tokyo = ServerNode(
+            name: "Tokyo",
+            provider: .vultr,
+            regionName: "Tokyo",
+            latitude: 35.6762,
+            longitude: 139.6503,
+            ipAddress: "45.76.1.1"
+        )
+        let oregon = ServerNode(
+            name: "Oregon",
+            provider: .gcp,
+            regionName: "Oregon",
+            latitude: 45.5946,
+            longitude: -121.1787,
+            ipAddress: "34.82.1.1"
+        )
+        let transPacificCam = OrbitViewModel.makeOverviewCamera(for: [tokyo, oregon])
+        XCTAssertGreaterThan(abs(transPacificCam.centerCoordinate.longitude), 150.0)
+        // 竖屏下跨太平洋双机应拉远到能同时完整容纳东西两侧节点（考虑 MapKit 纬度余弦高度上限）
+        XCTAssertGreaterThan(transPacificCam.distance, 25_000_000)
+        XCTAssertLessThanOrEqual(transPacificCam.distance, OrbitViewModel.fullGlobeDistance)
+
+        // 1a. 同区域相近双机（俄勒冈 + 洛杉矶）保持区域舒适缩放，不盲目拉到最大地球距离
+        let la = ServerNode(name: "LA", provider: .vultr, regionName: "LA", latitude: 34.0522, longitude: -118.2437, ipAddress: "45.76.2.2")
+        let regionalCam = OrbitViewModel.makeOverviewCamera(for: [oregon, la])
+        XCTAssertLessThan(regionalCam.distance, 20_000_000)
+        XCTAssertGreaterThanOrEqual(regionalCam.distance, OrbitViewModel.minOverviewDistance)
+
+        // 1b. 环太平洋多节点 + 欧洲节点（美西3台 + 香港 + 悉尼 + 法兰克福）-> 应落到低纬太平洋上空并拉远至完整地球视野（> 35,000 km）
+        let sj = ServerNode(name: "SJ", provider: .gcp, regionName: "SJ", latitude: 37.4, longitude: -122.0, ipAddress: "34.1.1.1")
+        let hk = ServerNode(name: "HK", provider: .aliyun, regionName: "HK", latitude: 22.3193, longitude: 114.1694, ipAddress: "1.1.1.1")
+        let fra = ServerNode(name: "FRA", provider: .aws, regionName: "FRA", latitude: 50.1109, longitude: 8.6821, ipAddress: "1.1.1.2")
+        let syd = ServerNode(name: "SYD", provider: .vultr, regionName: "SYD", latitude: -33.8688, longitude: 151.2093, ipAddress: "1.1.1.3")
+        let pacificRimCam = OrbitViewModel.makeOverviewCamera(for: [sj, oregon, oregon, hk, fra, syd])
+        XCTAssertLessThan(abs(pacificRimCam.centerCoordinate.latitude), 25.0)
+        XCTAssertGreaterThan(abs(pacificRimCam.centerCoordinate.longitude), 140.0)
+        XCTAssertGreaterThan(pacificRimCam.distance, 35_000_000)
+
+        // 2. 单台节点直接聚焦该节点
+        let singleCam = OrbitViewModel.makeOverviewCamera(for: [oregon])
+        XCTAssertEqual(singleCam.centerCoordinate.latitude, oregon.latitude, accuracy: 0.001)
+        XCTAssertEqual(singleCam.centerCoordinate.longitude, oregon.longitude, accuracy: 0.001)
+        XCTAssertEqual(singleCam.distance, 10_000_000, accuracy: 1.0)
+
+        // 3. 空列表回退默认视角
+        let emptyCam = OrbitViewModel.makeOverviewCamera(for: [])
+        XCTAssertEqual(emptyCam.centerCoordinate.latitude, OrbitViewModel.defaultGlobeCamera.centerCoordinate.latitude, accuracy: 0.001)
+        XCTAssertEqual(emptyCam.distance, OrbitViewModel.defaultGlobeCamera.distance, accuracy: 1.0)
+
+        // 4. 退出前记录的地球视角在下次初始化 OrbitViewModel 时准确恢复
+        let cameraKey = "test.lastCamera"
+        let vm1 = OrbitViewModel(storageService: storage, userDefaults: defaults, cameraStorageKey: cameraKey)
+        let customCamera = MapCamera(
+            centerCoordinate: CLLocationCoordinate2D(latitude: 45.5946, longitude: -121.1787),
+            distance: 11_250_000,
+            heading: 18.5,
+            pitch: 22.0
+        )
+        vm1.recordObservedCamera(customCamera)
+        vm1.flushObservedCamera()
+
+        let vm2 = OrbitViewModel(storageService: storage, userDefaults: defaults, cameraStorageKey: cameraKey)
+        guard let restored = vm2.cameraPosition.camera else {
+            XCTFail("Expected restored MapCamera on relaunch")
+            return
+        }
+        XCTAssertEqual(restored.centerCoordinate.latitude, 45.5946, accuracy: 0.0001)
+        XCTAssertEqual(restored.centerCoordinate.longitude, -121.1787, accuracy: 0.0001)
+        XCTAssertEqual(restored.distance, 11_250_000, accuracy: 1.0)
+        XCTAssertEqual(restored.heading, 18.5, accuracy: 0.01)
+        XCTAssertEqual(restored.pitch, 22.0, accuracy: 0.01)
     }
 
     // MARK: - Test ASN.1 Helpers

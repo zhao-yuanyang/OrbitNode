@@ -6,7 +6,7 @@ struct CloudCredentialsSheet: View {
     @EnvironmentObject private var languageManager: LanguageManager
 
     @Environment(\.dismiss) private var dismiss
-    @State private var selectedProvider: CloudProvider = .gcp
+    @State private var selectedProvider: CloudProvider = .aws
 
     @State private var gcpServiceAccountInput = ""
     @State private var gcpComputeProjectsInput = ""
@@ -33,7 +33,7 @@ struct CloudCredentialsSheet: View {
     }
 
     private var supportedProviders: [CloudProvider] {
-        [.gcp, .digitalOcean, .vultr, .aws, .aliyun]
+        CloudProvider.integratedProviders
     }
 
     var body: some View {
@@ -47,6 +47,7 @@ struct CloudCredentialsSheet: View {
                             }
                         }
                         .pickerStyle(.menu)
+                        .id("creds-provider-picker-\(languageManager.effectiveLocale.identifier)")
 
                         Button {
                             HapticService.impact(.light)

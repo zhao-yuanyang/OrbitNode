@@ -72,6 +72,7 @@ struct ServerDetailSheet: View {
                 ContentUnavailableView(L10n.tr("detail.not_found"), systemImage: "server.rack")
             }
         }
+        .environment(\.locale, languageManager.effectiveLocale)
         .preferredColorScheme(.dark)
     }
 
@@ -100,7 +101,7 @@ struct ServerDetailSheet: View {
                     HStack(spacing: 8) {
                         ProviderBadgeView(provider: server.provider)
 
-                        Label(server.regionName, systemImage: "mappin.and.ellipse")
+                        Label(server.localizedRegionName, systemImage: "mappin.and.ellipse")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.white.opacity(0.75))
                             .lineLimit(1)
@@ -426,7 +427,7 @@ struct ServerDetailSheet: View {
                     .foregroundStyle(.white.opacity(0.45))
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Text(server.notes)
+                Text(server.localizedNotes)
                     .font(.system(size: 14))
                     .foregroundStyle(.white.opacity(0.88))
                     .lineSpacing(4)

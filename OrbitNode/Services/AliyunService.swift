@@ -9,17 +9,28 @@ enum AliyunError: LocalizedError {
     case emptyInstances(regions: [String])
 
     var errorDescription: String? {
+        let isEN = L10n.isEnglish
         switch self {
         case .missingCredentials:
-            return "请先配置阿里云 RAM 子账号 AccessKey ID 与 AccessKey Secret。"
+            return isEN
+                ? "Please configure Alibaba Cloud RAM AccessKey ID and AccessKey Secret first."
+                : "请先配置阿里云 RAM 子账号 AccessKey ID 与 AccessKey Secret。"
         case .unauthorized(let detail):
-            return "阿里云鉴权或 RAM 权限不足：\(detail)"
+            return isEN
+                ? "Alibaba Cloud auth or RAM permission error: \(detail)"
+                : "阿里云鉴权或 RAM 权限不足：\(detail)"
         case .apiError(let code, let message):
-            return "阿里云接口返回错误（\(code)）：\(message)"
+            return isEN
+                ? "Alibaba Cloud API error (\(code)): \(message)"
+                : "阿里云接口返回错误（\(code)）：\(message)"
         case .decodingError(let detail):
-            return "解析阿里云响应失败：\(detail)"
+            return isEN
+                ? "Failed to parse Alibaba Cloud response: \(detail)"
+                : "解析阿里云响应失败：\(detail)"
         case .emptyInstances(let regions):
-            return "在区域 \(regions.joined(separator: ", ")) 下未发现 ECS 或轻量应用服务器实例。"
+            return isEN
+                ? "No ECS or SWAS instances found in regions: \(regions.joined(separator: ", "))."
+                : "在区域 \(regions.joined(separator: ", ")) 下未发现 ECS 或轻量应用服务器实例。"
         }
     }
 }
@@ -162,7 +173,7 @@ struct AliyunService: AliyunClient, Sendable {
     private func performRequest(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
-            throw AliyunError.apiError(code: "Network", message: "无效的网络响应")
+            throw AliyunError.apiError(code: "Network", message: L10n.isEnglish ? "Invalid network response" : "无效的网络响应")
         }
 
         if !(200...299).contains(http.statusCode) {
@@ -283,7 +294,10 @@ struct AliyunService: AliyunClient, Sendable {
         do {
             let dto = try JSONDecoder().decode(AliyunBalanceResponseDTO.self, from: data)
             if let success = dto.success, !success {
-                throw AliyunError.apiError(code: dto.code ?? "Error", message: dto.message ?? "查询余额失败")
+                throw AliyunError.apiError(
+                    code: dto.code ?? "Error",
+                    message: dto.message ?? (L10n.isEnglish ? "Failed to query balance" : "查询余额失败")
+                )
             }
             let amountStr = (dto.data?.availableAmount ?? "0").replacingOccurrences(of: ",", with: "")
             return (Double(amountStr) ?? 0, dto.data?.currency ?? "CNY")
@@ -301,7 +315,10 @@ struct AliyunService: AliyunClient, Sendable {
         do {
             let dto = try JSONDecoder().decode(AliyunBillOverviewResponseDTO.self, from: data)
             if let success = dto.success, !success {
-                throw AliyunError.apiError(code: dto.code ?? "Error", message: dto.message ?? "查询月账单失败")
+                throw AliyunError.apiError(
+                    code: dto.code ?? "Error",
+                    message: dto.message ?? (L10n.isEnglish ? "Failed to query monthly bill" : "查询月账单失败")
+                )
             }
 
             let rawItems = dto.data?.items?.item ?? []
@@ -311,7 +328,7 @@ struct AliyunService: AliyunClient, Sendable {
             var currency = "CNY"
 
             for entry in rawItems {
-                let name = entry.productName ?? entry.productDetail ?? "其他服务"
+                let name = entry.productName ?? entry.productDetail ?? (L10n.isEnglish ? "Other Services" : "其他服务")
                 let pretax = entry.pretaxAmount ?? 0
                 let discount = entry.invoiceDiscount ?? 0
                 let curr = entry.currency ?? "CNY"
@@ -363,9 +380,9 @@ struct AliyunService: AliyunClient, Sendable {
                 let cycle: BillingCycle = inst.instanceChargeType == "PrePaid" ? .monthly : .payAsYouGo
 
                 var notes: [String] = ["Aliyun ECS #\(inst.instanceId)"]
-                if let type = inst.instanceType, !type.isEmpty { notes.append("规格：\(type)") }
-                if let os = inst.osName, !os.isEmpty { notes.append("系统：\(os)") }
-                if let status = inst.status, !status.isEmpty { notes.append("状态：\(status)") }
+                if let type = inst.instanceType, !type.isEmpty { notes.append(ServerNotesLocalizer.field(.spec, value: type)) }
+                if let os = inst.osName, !os.isEmpty { notes.append(ServerNotesLocalizer.field(.os, value: os)) }
+                if let status = inst.status, !status.isEmpty { notes.append(ServerNotesLocalizer.field(.status, value: status)) }
 
                 return ServerNode(
                     name: name,
@@ -406,8 +423,8 @@ struct AliyunService: AliyunClient, Sendable {
                 let renewalDate = inst.expiredTime.flatMap(ServerDateParser.parse)
 
                 var notes: [String] = ["Aliyun SWAS #\(inst.instanceId)"]
-                if let plan = inst.planId, !plan.isEmpty { notes.append("套餐：\(plan)") }
-                if let status = inst.status, !status.isEmpty { notes.append("状态：\(status)") }
+                if let plan = inst.planId, !plan.isEmpty { notes.append(ServerNotesLocalizer.field(.plan, value: plan)) }
+                if let status = inst.status, !status.isEmpty { notes.append(ServerNotesLocalizer.field(.status, value: status)) }
 
                 return ServerNode(
                     name: name,

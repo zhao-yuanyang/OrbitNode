@@ -18,7 +18,7 @@ struct BillingDashboardSheet: View {
     }
 
     private var orderedProviders: [CloudProvider] {
-        let all: [CloudProvider] = [.gcp, .digitalOcean, .vultr, .aws, .aliyun]
+        let all = CloudProvider.integratedProviders
         return all.sorted { lhs, rhs in
             let lReady = isConfigured(lhs)
             let rReady = isConfigured(rhs)
@@ -186,11 +186,11 @@ struct BillingDashboardSheet: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
+                    statusPill("AWS", isReady: billingViewModel.isAWSConfigured, color: CloudProvider.aws.tintColor)
                     statusPill("GCP", isReady: billingViewModel.isGCPComputeConfigured, color: CloudProvider.gcp.tintColor)
+                    statusPill(CloudProvider.aliyun.shortCode, isReady: billingViewModel.isAliyunConfigured, color: CloudProvider.aliyun.tintColor)
                     statusPill("DO", isReady: billingViewModel.isDigitalOceanConfigured, color: CloudProvider.digitalOcean.tintColor)
                     statusPill("Vultr", isReady: billingViewModel.isVultrConfigured, color: CloudProvider.vultr.tintColor)
-                    statusPill("AWS", isReady: billingViewModel.isAWSConfigured, color: CloudProvider.aws.tintColor)
-                    statusPill(CloudProvider.aliyun.shortCode, isReady: billingViewModel.isAliyunConfigured, color: CloudProvider.aliyun.tintColor)
                 }
             }
 
