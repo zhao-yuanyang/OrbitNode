@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// The map and the drawer use the same resting heights. Only the drawer follows a drag.
+/// Only the drawer follows the drag. Keep MapKit's viewport and attribution inset fixed at compact height.
 struct DrawerLayout {
+    static let cornerOverlap: CGFloat = 24
+
     let height: CGFloat
     let bottom: CGFloat
     let largeText: Bool
@@ -13,6 +15,9 @@ struct DrawerLayout {
     var expanded: CGFloat { max(preview + 72, min(height - (largeText ? 155 : 105), 640)) }
     var preview: CGFloat { header + previewRows * row + bottom }
     var compact: CGFloat { header + bottom }
+
+    /// 地图底部标尺与“高德地图 / 法律信息”始终贴合最底档抽屉顶部，拖动抽屉或弹出详情页均不跳变。
+    var mapAttributionInset: CGFloat { compact }
 
     func target(from current: OrbitViewModel.DrawerPosition, travel: CGFloat) -> OrbitViewModel.DrawerPosition {
         guard abs(travel) > 48 else { return current }
@@ -61,7 +66,7 @@ struct ServerDrawerView: View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32)
         VStack(spacing: 0) {
             header
-            if height > layout.compact {
+            VStack(spacing: 0) {
                 if expanded {
                     filters
                 }
@@ -71,6 +76,13 @@ struct ServerDrawerView: View {
                     serverList
                 }
             }
+            // Clip the same scroll view as it slides out. Rebuilding it at the
+            // compact threshold loses the scroll position and briefly overlaps the header.
+            .frame(height: max(layout.preview, height) - layout.compact, alignment: .top)
+            .frame(height: max(0, height - layout.compact), alignment: .top)
+            .clipped()
+            .allowsHitTesting(height > layout.compact)
+            .accessibilityHidden(height <= layout.compact)
         }
         .frame(maxWidth: .infinity)
         .padding(.bottom, layout.bottom)
@@ -149,7 +161,8 @@ struct ServerDrawerView: View {
         .padding(.horizontal, 20)
         .frame(height: layout.header)
         .contentShape(Rectangle())
-        .simultaneousGesture(drag)
+        // A drag that ends over the moving title must not also trigger its tap.
+        .highPriorityGesture(drag)
     }
 
     private var filters: some View {

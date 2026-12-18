@@ -122,6 +122,10 @@
 "editor.title_add" = "Add Server";
 "editor.title_edit" = "Edit Server";
 "editor.locating_btn" = "Locating...";
+"editor.section.cloud_sync" = "Auto-Sync from Cloud";
+"editor.cloud_sync_subtitle" = "Add read-only credentials for AWS, GCP, Azure & more to sync servers";
+"editor.cloud_sync_footer" = "Connect a provider to import all instances from Cloud Billing & Sync, or enter a single server manually below.";
+"editor.section.manual_basic" = "Manual Entry · Basic Info";
 "editor.section.basic" = "Basic Info";
 "editor.name_placeholder" = "Tokyo Relay";
 "editor.provider" = "Provider";

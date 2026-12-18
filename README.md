@@ -13,10 +13,10 @@
 
 ## Features
 
-- **Interactive 3D Satellite Globe & X-Style Launch Reveal**: Opens with an X (Twitter)-inspired vector zoom-through reveal into a `MapKit` realistic elevation satellite globe (`.imagery(elevation: .realistic)`) with free pan/rotation, pinch zoom, double-tap focus, smooth fly-to node focusing, and one-tap global camera reset. Status dots anchor strictly by their geometric center to exact latitude/longitude coordinates with zero drift during selection animations.
+- **Interactive 3D satellite globe** — On launch, a mint dot traces the ring and the logo moves to the top left of the `MapKit` globe. The ring and dot spin together during probes, location lookups, billing refreshes and server sync. With Reduce Motion enabled, the logo fades in place and the ring turns mint while busy. Pan, rotate, pinch to zoom, double-tap to focus, fly to a node or reset the camera with one tap. Status dots stay centered on their coordinates during selection.
 - **My Location on the Globe (iPhone GPS & Public IP)**: Mark your current geographic location on the 3D Earth using either **iPhone Location (CoreLocation When-In-Use + reverse geocoding)** or **Local Public IP** (no location permission required). Tap your location beacon to view coordinates, public IP/ISP or GPS accuracy, and great-circle distance to your nearest server node.
 - **Public IP geolocation** for IP addresses and hostnames uses the first valid coordinates from `ipinfo.io` → `api.ipapi.is` → `ipwho.is` → `get.geojs.io`. All four use HTTPS and require no API key. Refresh one server or all servers, or locate instances during cloud sync. Labels include the city, state or province, and country when available. You can also choose from 50+ region presets or edit coordinates manually.
-- **Globe and server drawer** — Check online counts and renewals at the top. The drawer opens with a preview of server addresses, latency and prices. Drag the handle down to see more of the globe or up to filter by provider. Use **Test all** to probe every server or **+** to add one.
+- **Globe and server drawer** — Tap the top-left OrbitNode logo (or **Test all**) to probe every server. Billing and settings share a horizontal control in the header, and the vertical controls on the right focus your location or fit the servers on screen. The drawer opens with a preview of server addresses, latency and prices; drag the handle down to see more of the globe or up to filter by provider. Tap **+** to add a server — configure **Cloud Credentials** at the top to auto-sync servers, or enter a single server manually below without losing your draft.
 - **Native Multi-Cloud Billing & Server Sync** — The dashboard shows cloud bills separately from local monthly estimates by currency. Expand an unconnected provider to open its credentials or guide.
   - **AWS**: Native `CryptoKit` SigV4 signing for multi-region free **EC2 + Lightsail** sync, plus manual on-demand **Cost Explorer** queries (excluded from global refresh to avoid unintended `~$0.01/request` charges).
   - **GCP**: One-tap global Compute Engine VM sync (multi-project, free, works without BigQuery) + BigQuery billing export net/gross/credits breakdown via native PKCS#8 → PKCS#1 RSA RS256 JWT + OAuth2.
@@ -37,7 +37,7 @@ OrbitNode follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH
 | Version | Codename | Meaning | Status |
 | :--- | :--- | :--- | :--- |
 | **`v1.0.x`** | **`Kármán`** | The Kármán line (100 km) — initial orbital launch | Released (`v1.0.1`) |
-| **`v1.1.x`** | **`Perigee`** | Closest orbital point — polish & efficiency | **Current (`v1.1.0`)** |
+| **`v1.1.x`** | **`Perigee`** | Closest orbital point — polish & efficiency | **Current (`v1.1.1`)** |
 | **`v1.2.x`** | **`Apogee`** | Highest orbital view — expanded insights | Planned |
 | **`v1.3.x`** | **`Helios`** | Sun-synchronous orbit — continuous telemetry | Planned |
 | **`v2.0.x`** | **`Lagrange`** | Next-generation spatial architecture | Future |
@@ -66,7 +66,7 @@ OrbitNode/
 │       ├── Assets.xcassets         # OrbitNode-Minimal 1024x1024 AppIcon & AccentColor
 │       ├── en.lproj/Localizable.strings
 │       └── zh-Hans.lproj/Localizable.strings
-└── OrbitNodeTests/                 # 32 unit tests covering launch splash, user location, Azure Global/China, drawer, camera, localization, GeoIP, cloud APIs & storage
+└── OrbitNodeTests/                 # 34 unit tests covering launch and loading, user location, Azure Global/China, drawer, camera, localization, GeoIP, cloud APIs & storage
 ```
 
 ---

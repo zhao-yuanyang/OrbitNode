@@ -5,6 +5,25 @@ Versioning follows [Semantic Versioning](https://semver.org/) paired with the **
 
 ---
 
+## [1.1.1] "Perigee" — 2026-12-18
+
+### Added
+- Placed a dedicated Auto-Sync Cloud Credentials section at the top of Add Server above Manual Entry. Opening it selects the active provider and keeps any manual draft in place.
+- Tap the top-left OrbitNode logo to run a global TCP probe across all servers with a tactile press bounce and mint radar ripple animation.
+
+### Changed
+- Grouped billing and settings in the header and separated the two map actions into a vertical strip.
+- Server and location selections fly from the current camera with a turn, zoom and tilt. Flights across the date line take the shorter route.
+- On cold launch, a mint dot traces the OrbitNode ring. The logo then shrinks into its position in the top bar as the globe appears.
+- The top bar ring and dot rotate together during connection probes, location lookups, billing refreshes and instance sync. Reduce Motion keeps the launch fade and uses a mint ring to indicate activity.
+
+### Fixed
+- Eliminated the brief map stutter when opening a server or user-location detail sheet by keeping MapKit's viewport and safe-area inset constant, framing the flight target cleanly above the half sheet, and presenting the sheet once the flight settles.
+- Anchored MapKit's bottom attribution (e.g. Amap / Legal labels in China) flush above the compact drawer height so it no longer floats in midair when pulling the drawer down to its lowest detent.
+- Kept the drawer scroll view stable between heights. Dragging over the drawer title now moves a single step without also activating the title.
+
+---
+
 ## [1.1.0] "Perigee" — 2026-12-17
 
 ### Added

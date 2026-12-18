@@ -11,28 +11,50 @@ enum OrbitStyle {
 
 /// Vector version of the app icon. The dot sits in the opening of the orbit.
 struct OrbitMark: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var size: CGFloat = 38
+    var rotation: Angle = .zero
+    var isLoading = false
+
+    private var ring: AngularGradient {
+        let base: Color = isLoading && reduceMotion ? .accentColor : .white
+        return AngularGradient(stops: [
+            .init(color: base, location: 0),
+            .init(color: base, location: 0.72),
+            .init(color: isLoading ? .accentColor : .white, location: 0.93),
+            .init(color: base, location: 1)
+        ], center: .center)
+    }
+
+    // Shared by the HUD and the launch animation, in local mark coordinates.
+    static func letter(size: CGFloat) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: size * 0.2, y: size * 0.834))
+            path.addQuadCurve(to: CGPoint(x: size * 0.28, y: size * 0.72),
+                              control: CGPoint(x: size * 0.28, y: size * 0.83))
+            path.addLine(to: CGPoint(x: size * 0.28, y: size * 0.26))
+            path.addLine(to: CGPoint(x: size * 0.72, y: size * 0.74))
+            path.addLine(to: CGPoint(x: size * 0.72, y: size * 0.26))
+        }
+    }
 
     var body: some View {
         ZStack {
-            Circle()
-                .trim(from: 0.0, to: 0.93)
-                .stroke(.white, style: StrokeStyle(lineWidth: size * 0.079, lineCap: .round))
-                .rotationEffect(.degrees(-32))
-                .padding(size * 0.05)
-            Path { path in
-                path.move(to: CGPoint(x: size * 0.2, y: size * 0.834))
-                path.addQuadCurve(to: CGPoint(x: size * 0.28, y: size * 0.72),
-                                  control: CGPoint(x: size * 0.28, y: size * 0.83))
-                path.addLine(to: CGPoint(x: size * 0.28, y: size * 0.26))
-                path.addLine(to: CGPoint(x: size * 0.72, y: size * 0.74))
-                path.addLine(to: CGPoint(x: size * 0.72, y: size * 0.26))
+            Self.letter(size: size)
+                .stroke(.white, style: StrokeStyle(lineWidth: size * 0.089, lineCap: .round, lineJoin: .round))
+            ZStack {
+                Circle()
+                    .trim(from: 0.0, to: 0.93)
+                    .stroke(ring, style: StrokeStyle(lineWidth: size * 0.079, lineCap: .round))
+                    .rotationEffect(.degrees(-32))
+                    .padding(size * 0.05)
+                Circle()
+                    .fill(Color.accentColor)
+                    .frame(width: size * 0.119, height: size * 0.119)
+                    .shadow(color: .accentColor.opacity(isLoading ? 0.85 : 0), radius: size * 0.09)
+                    .offset(x: size * 0.32, y: -size * 0.316)
             }
-            .stroke(.white, style: StrokeStyle(lineWidth: size * 0.089, lineCap: .round, lineJoin: .round))
-            Circle()
-                .fill(Color.accentColor)
-                .frame(width: size * 0.119, height: size * 0.119)
-                .offset(x: size * 0.32, y: -size * 0.316)
+            .rotationEffect(rotation)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

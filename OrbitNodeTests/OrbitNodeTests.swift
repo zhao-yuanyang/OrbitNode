@@ -728,6 +728,9 @@ final class OrbitNodeTests: XCTestCase {
         let single = DrawerLayout(height: 810, bottom: 34, largeText: false, serverCount: 1)
 
         XCTAssertEqual(regular.preview - regular.compact, 2 * regular.row)
+        for layout in [regular, small, enlarged, single] {
+            XCTAssertEqual(layout.mapAttributionInset, layout.compact)
+        }
         for layout in [small, enlarged, single] {
             XCTAssertEqual(layout.preview - layout.compact, layout.row)
             XCTAssertLessThan(layout.preview, layout.expanded)
@@ -754,11 +757,57 @@ final class OrbitNodeTests: XCTestCase {
         model.drawerPosition = .expanded
         model.selectedProviderFilter = .gcp
         let server = try XCTUnwrap(model.filteredServers.first)
+        let start = model.cameraPosition
         model.focusOnServer(server)
+        let flight = try XCTUnwrap(model.cameraFlight)
+        XCTAssertEqual(model.cameraPosition, start)
+        XCTAssertEqual(flight.target.centerCoordinate.latitude, server.latitude)
+        XCTAssertEqual(flight.target.centerCoordinate.longitude, server.longitude)
+        XCTAssertGreaterThan(flight.duration, 0)
+        model.focusOnServer(server)
+        XCTAssertNotEqual(model.cameraFlight?.id, flight.id)
         XCTAssertEqual(model.drawerPosition, .compact)
         XCTAssertEqual(model.selectedServerID, server.id)
         XCTAssertEqual(model.selectedProviderFilter, .gcp)
         XCTAssertEqual(model.totalCount, 4)
+
+        let latest = try XCTUnwrap(model.cameraFlight)
+        model.finishFlight(flight)
+        XCTAssertNil(model.presentedDetail)
+        XCTAssertEqual(model.cameraFlight?.id, latest.id)
+        model.resetGlobeCamera()
+        model.finishFlight(latest)
+        XCTAssertNil(model.presentedDetail)
+        XCTAssertNil(model.selectedServerID)
+
+        model.focusOnServer(server)
+        model.finishFlight(try XCTUnwrap(model.cameraFlight))
+        XCTAssertEqual(model.presentedDetail, .server(server.id))
+        model.focusOnServer(server)
+        model.presentedDetail = nil
+        model.finishFlight(try XCTUnwrap(model.cameraFlight))
+        XCTAssertNil(model.presentedDetail)
+    }
+
+    @MainActor
+    func testCameraFlightUsesShortWayAcrossDateLineAndNorth() {
+        XCTAssertEqual(GlobeFlight.nearestAngle(-121, from: 139), 239)
+        XCTAssertEqual(GlobeFlight.nearestAngle(139, from: -121), -221)
+        XCTAssertEqual(GlobeFlight.nearestAngle(0, from: 355), 360)
+        XCTAssertEqual(GlobeFlight.nearestAngle(20, from: 30), 20)
+
+        let west = MapCamera(centerCoordinate: .init(latitude: 45, longitude: -121), distance: 3_400_000)
+        let east = MapCamera(centerCoordinate: .init(latitude: 35, longitude: 139), distance: 4_200_000)
+        XCTAssertGreaterThan(GlobeFlight.peakDistance(from: west, to: east), east.distance)
+        XCTAssertEqual(GlobeFlight.peakDistance(from: west, to: west), west.distance)
+        let overview = OrbitViewModel.defaultGlobeCamera
+        XCTAssertEqual(GlobeFlight.peakDistance(from: west, to: overview), overview.distance)
+
+        let plainFlight = GlobeFlight(target: west, duration: 0.9, detail: nil)
+        XCTAssertEqual(plainFlight.framedTarget.centerCoordinate.latitude, west.centerCoordinate.latitude, accuracy: 0.0001)
+        let detailFlight = GlobeFlight(target: west, duration: 0.9, detail: .userLocation)
+        XCTAssertLessThan(detailFlight.framedTarget.centerCoordinate.latitude, west.centerCoordinate.latitude)
+        XCTAssertEqual(detailFlight.framedTarget.centerCoordinate.longitude, west.centerCoordinate.longitude, accuracy: 0.0001)
     }
 
     func testServerAnnotationDotAnchorAlignsExactDotCenter() {
@@ -1140,19 +1189,111 @@ final class OrbitNodeTests: XCTestCase {
 
     // MARK: - v1.1.0 "Perigee" Tests (Launch Splash, User Location, Microsoft Azure Global & China)
 
-    func testLaunchSplashPhasesAndReduceMotion() {
-        XCTAssertEqual(LaunchSplashPhase.holding.logoScale(reduceMotion: false), 1.0, accuracy: 0.001)
-        XCTAssertEqual(LaunchSplashPhase.anticipating.logoScale(reduceMotion: false), 0.80, accuracy: 0.001)
-        XCTAssertEqual(LaunchSplashPhase.expanding.logoScale(reduceMotion: false), LaunchSplashPhase.expandedScale, accuracy: 0.001)
-        XCTAssertEqual(LaunchSplashPhase.holding.backdropOpacity, 1.0, accuracy: 0.001)
-        XCTAssertEqual(LaunchSplashPhase.anticipating.backdropOpacity, 1.0, accuracy: 0.001)
-        XCTAssertEqual(LaunchSplashPhase.expanding.backdropOpacity, 0.0, accuracy: 0.001)
-        XCTAssertEqual(LaunchSplashPhase.expanding.logoOpacity, 0.0, accuracy: 0.001)
+    func testLaunchSplashPhasesAndReduceMotion() throws {
+        let screen = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "UILaunchScreen") as? [String: Any])
+        let mark = try XCTUnwrap(UIImage(named: XCTUnwrap(screen["UIImageName"] as? String)))
+        XCTAssertEqual(mark.size, CGSize(width: 104, height: 104))
+        XCTAssertNotNil(UIColor(named: try XCTUnwrap(screen["UIColorName"] as? String)))
+        XCTAssertLessThan(LaunchFrame.duration, 0.95) // Finish before the scheduled location refresh.
+        XCTAssertLessThan(LaunchFrame.reducedDuration, LaunchFrame.duration)
 
-        // 减弱动态效果：保持 1.0 缩放不穿屏，仅淡出遮罩
-        for phase in [LaunchSplashPhase.holding, .anticipating, .expanding, .finished] {
-            XCTAssertEqual(phase.logoScale(reduceMotion: true), 1.0, accuracy: 0.001)
+        let first = LaunchFrame(progress: 0, reduceMotion: false)
+        XCTAssertEqual(first.orbit, 0)
+        XCTAssertEqual(first.sky, 0)
+        XCTAssertEqual(first.opacity, 1)
+        let logo = LaunchFrame(progress: 0.5, reduceMotion: false)
+        XCTAssertEqual(logo.orbit, 1)
+        XCTAssertEqual(logo.flight, 0)
+        let last = LaunchFrame(progress: 1, reduceMotion: false)
+        XCTAssertEqual(last.flight, 1)
+        XCTAssertEqual(last.opacity, 0)
+        let screenSize = CGSize(width: 402, height: 874)
+        let launchRect = CGRect(x: 149, y: 385, width: 104, height: 104)
+        for top in [53.0, 74.5, 106.0] {
+            let target = CGRect(x: 20, y: top, width: 39, height: 39)
+            XCTAssertEqual(logo.markRect(in: screenSize, initialSide: mark.size.width, destination: target), launchRect)
+            XCTAssertEqual(last.markRect(in: screenSize, initialSide: mark.size.width, destination: target), target)
         }
+
+        var previous = first
+        var reducedOpacity = 1.0
+        for step in 0...100 {
+            let progress = Double(step) / 100
+            let frame = LaunchFrame(progress: progress, reduceMotion: false)
+            XCTAssertGreaterThanOrEqual(frame.orbit, previous.orbit)
+            XCTAssertGreaterThanOrEqual(frame.flight, previous.flight)
+            XCTAssertLessThanOrEqual(frame.opacity, previous.opacity)
+            if frame.flight > 0 { XCTAssertEqual(frame.orbit, 1) }
+            previous = frame
+
+            let reduced = LaunchFrame(progress: progress, reduceMotion: true)
+            XCTAssertEqual(reduced.orbit, 0)
+            XCTAssertEqual(reduced.flight, 0)
+            XCTAssertEqual(reduced.sky, 0)
+            XCTAssertLessThanOrEqual(reduced.opacity, reducedOpacity)
+            reducedOpacity = reduced.opacity
+        }
+        XCTAssertEqual(reducedOpacity, 0)
+    }
+
+    @MainActor
+    func testPendingActivitySurvivesOverlappingLookupsAndProbeCancellation() async throws {
+        let (storage, directory, defaults, suite) = makeTempStorage()
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            defaults.removePersistentDomain(forName: suite)
+        }
+
+        struct PendingLocator: IPGeoLocating {
+            let started: XCTestExpectation
+            let editorGate: AsyncStream<Void>
+            let detailsGate: AsyncStream<Void>
+
+            func locate(hostOrIP: String) async throws -> IPGeoLocationResult {
+                started.fulfill()
+                let gate = hostOrIP == "editor.example" ? editorGate : detailsGate
+                for await _ in gate { break }
+                throw URLError(.timedOut)
+            }
+        }
+        struct Prober: TCPProbing {
+            func probe(host: String, port: Int, timeout: TimeInterval) async -> ProbeState {
+                .online(latencyMs: 15)
+            }
+        }
+
+        let started = expectation(description: "Editor and detail sheet lookups started")
+        started.expectedFulfillmentCount = 2
+        let (editorGate, release) = AsyncStream<Void>.makeStream()
+        let (detailsGate, detailsRelease) = AsyncStream<Void>.makeStream()
+        defer { detailsRelease.finish() }
+        let model = OrbitViewModel(storageService: storage, probeService: Prober(),
+                                   geoLocator: PendingLocator(started: started, editorGate: editorGate, detailsGate: detailsGate),
+                                   userDefaults: defaults)
+        let node = try XCTUnwrap(model.servers.first)
+        XCTAssertFalse(model.hasPendingActivity)
+        let form = model.makeServerForm(server: node)
+        form.ipAddress = "editor.example"
+        let editor = Task { await form.locateFromIPAddress() }
+        let details = Task { await model.relocateServerByIP(node) }
+        await fulfillment(of: [started], timeout: 2)
+        XCTAssertTrue(model.hasPendingActivity)
+        XCTAssertTrue(model.relocatingServerIDs.contains(node.id))
+
+        details.cancel()
+        await details.value
+        XCTAssertTrue(model.relocatingServerIDs.isEmpty)
+        XCTAssertTrue(model.hasPendingActivity)
+        release.finish()
+        _ = await editor.value
+        XCTAssertFalse(model.hasPendingActivity)
+
+        model.probeServer(node)
+        XCTAssertTrue(model.hasPendingActivity)
+        model.probeAllServers()
+        XCTAssertTrue(model.hasPendingActivity)
+        model.applyImportedServers([], mode: .replace)
+        XCTAssertFalse(model.hasPendingActivity)
     }
 
     func testUserLocationAnnotationAnchorAndHaversineDistance() {
@@ -1277,6 +1418,16 @@ final class OrbitNodeTests: XCTestCase {
         XCTAssertEqual(vm.userLocation?.regionName, "Shanghai, 中国")
         XCTAssertEqual(vm.userLocation?.isp, "China Telecom")
         XCTAssertTrue(SelfIPProtocol.replies.withLock { $0.isEmpty })
+        let start = vm.cameraPosition
+        vm.focusOnUserLocation(openDetail: true)
+        XCTAssertEqual(vm.cameraPosition, start)
+        XCTAssertEqual(vm.cameraFlight?.target.centerCoordinate.latitude, 31.2304)
+        XCTAssertEqual(vm.cameraFlight?.target.centerCoordinate.longitude, 121.4737)
+        XCTAssertEqual(vm.drawerPosition, .compact)
+        XCTAssertNil(vm.presentedDetail)
+        vm.finishFlight(try XCTUnwrap(vm.cameraFlight))
+        XCTAssertEqual(vm.presentedDetail, .userLocation)
+        vm.presentedDetail = nil
 
         // 2. 重建 OrbitViewModel 应恢复已保存的用户位置模式与快照
         let relaunched = OrbitViewModel(

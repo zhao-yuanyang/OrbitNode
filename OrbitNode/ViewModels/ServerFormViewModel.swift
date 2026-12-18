@@ -40,6 +40,7 @@ final class ServerFormViewModel: ObservableObject {
     let editingID: UUID?
     let originalIsSample: Bool
     private let geoLocator: IPGeoLocating
+    private let onLocationActivity: (Bool) -> Void
 
     @Published var name: String
     @Published var provider: CloudProvider
@@ -79,11 +80,13 @@ final class ServerFormViewModel: ObservableObject {
 
     init(
         server: ServerNode? = nil,
-        geoLocator: IPGeoLocating = IPGeoLocationService()
+        geoLocator: IPGeoLocating = IPGeoLocationService(),
+        onLocationActivity: @escaping (Bool) -> Void = { _ in }
     ) {
         self.editingID = server?.id
         self.originalIsSample = server?.isSample ?? false
         self.geoLocator = geoLocator
+        self.onLocationActivity = onLocationActivity
 
         if let server {
             self.name = server.name
@@ -156,9 +159,13 @@ final class ServerFormViewModel: ObservableObject {
         }
 
         isLocatingByIP = true
+        onLocationActivity(true)
         geoErrorMessage = nil
         geoStatusMessage = nil
-        defer { isLocatingByIP = false }
+        defer {
+            isLocatingByIP = false
+            onLocationActivity(false)
+        }
 
         do {
             let geo = try await geoLocator.locate(hostOrIP: host)

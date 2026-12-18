@@ -122,6 +122,10 @@
 "editor.title_add" = "添加服务器";
 "editor.title_edit" = "编辑服务器";
 "editor.locating_btn" = "定位中...";
+"editor.section.cloud_sync" = "通过云厂商自动同步";
+"editor.cloud_sync_subtitle" = "配置 AWS / GCP / Azure / 阿里云等只读凭据，一键同步全部主机";
+"editor.cloud_sync_footer" = "添加凭据后即可在「云账单与节点同步」中一键导入全部服务器；若需单独登记，可在下方手动添加。";
+"editor.section.manual_basic" = "手动添加 · 基本信息";
 "editor.section.basic" = "基本信息";
 "editor.name_placeholder" = "Tokyo Relay";
 "editor.provider" = "云厂商";

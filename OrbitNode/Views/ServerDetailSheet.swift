@@ -59,7 +59,7 @@ struct ServerDetailSheet: View {
                 .background(OrbitStyle.ink.opacity(0.90).ignoresSafeArea())
                 .sheet(isPresented: $isShowingEditor) {
                     ServerEditorSheet(
-                        viewModel: ServerFormViewModel(server: server),
+                        viewModel: viewModel.makeServerForm(server: server),
                         onSave: { updated in
                             viewModel.updateServer(updated)
                         }
@@ -144,7 +144,7 @@ struct ServerDetailSheet: View {
     }
 
     private func networkSection(server: ServerNode) -> some View {
-        let relocating = viewModel.relocatingServerID == server.id
+        let relocating = viewModel.relocatingServerIDs.contains(server.id)
         return VStack(alignment: .leading, spacing: 12) {
             Button { viewModel.copyIPAddress(of: server) } label: {
                 HStack(spacing: 10) {

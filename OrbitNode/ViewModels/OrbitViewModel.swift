@@ -67,6 +67,46 @@ struct PersistedGlobeCamera: Codable, Equatable, Sendable {
     }
 }
 
+enum GlobeDetail: Hashable, Identifiable {
+    case server(UUID)
+    case userLocation
+
+    var id: Self { self }
+}
+
+/// Trigger a new flight even when the user selects the same location after panning.
+struct GlobeFlight: Equatable {
+    let id = UUID()
+    let target: MapCamera
+    let duration: TimeInterval
+    let detail: GlobeDetail?
+
+    /// 当即将弹出半屏详情 Sheet 时，将相机视角略微向南平移，使目标节点自然落在详情页上方的可见地球中心，而无需改变 MapKit 安全区导致卡顿。
+    var framedTarget: MapCamera {
+        guard detail != nil else { return target }
+        let southOffset = min(5.0, target.distance / 1_350_000.0)
+        let framedLat = max(-85.0, target.centerCoordinate.latitude - southOffset)
+        return MapCamera(
+            centerCoordinate: CLLocationCoordinate2D(latitude: framedLat, longitude: target.centerCoordinate.longitude),
+            distance: target.distance,
+            heading: target.heading,
+            pitch: target.pitch
+        )
+    }
+
+    // Pull back for long flights between two close-ups, but leave local pans at their current scale.
+    static func peakDistance(from camera: MapCamera, to target: MapCamera) -> Double {
+        let start = CLLocation(latitude: camera.centerCoordinate.latitude, longitude: camera.centerCoordinate.longitude)
+        let end = CLLocation(latitude: target.centerCoordinate.latitude, longitude: target.centerCoordinate.longitude)
+        let lift = min(26_000_000, start.distance(from: end) * 1.8)
+        return max(camera.distance, target.distance, lift)
+    }
+
+    static func nearestAngle(_ target: Double, from start: Double) -> Double {
+        start + (target - start).remainder(dividingBy: 360)
+    }
+}
+
 @MainActor
 final class OrbitViewModel: ObservableObject {
     enum DrawerPosition: Int { case compact, preview, expanded }
@@ -89,10 +129,12 @@ final class OrbitViewModel: ObservableObject {
     @Published private(set) var probeRecords: [UUID: ProbeRecord] = [:]
     @Published var selectedProviderFilter: CloudProvider?
     @Published var cameraPosition: MapCameraPosition
-    @Published var selectedServerID: UUID?
+    @Published private(set) var cameraFlight: GlobeFlight?
+    @Published var presentedDetail: GlobeDetail?
     @Published var isProbingAll: Bool = false
     @Published var isRelocatingAll: Bool = false
-    @Published var relocatingServerID: UUID?
+    @Published private(set) var relocatingServerIDs: Set<UUID> = []
+    @Published private var editorLookups = 0
     @Published var drawerPosition: DrawerPosition = .preview
     @Published var toastItem: ToastItem?
 
@@ -157,6 +199,11 @@ final class OrbitViewModel: ObservableObject {
 
     // MARK: - 计算属性
 
+    var hasPendingActivity: Bool {
+        isProbingAll || !singleProbeTasks.isEmpty || isLocatingUser ||
+        isRelocatingAll || !relocatingServerIDs.isEmpty || editorLookups > 0
+    }
+
     var filteredServers: [ServerNode] {
         guard let filter = selectedProviderFilter else {
             return servers
@@ -188,9 +235,9 @@ final class OrbitViewModel: ObservableObject {
         sampleServerCount > 0
     }
 
-    var selectedServer: ServerNode? {
-        guard let selectedServerID else { return nil }
-        return servers.first { $0.id == selectedServerID }
+    var selectedServerID: UUID? {
+        guard case let .server(id) = cameraFlight?.detail ?? presentedDetail else { return nil }
+        return id
     }
 
     func count(for provider: CloudProvider) -> Int {
@@ -469,27 +516,18 @@ final class OrbitViewModel: ObservableObject {
             heading: 0,
             pitch: 36
         )
-        recordObservedCamera(targetCamera, persistImmediately: true)
-        withAnimation(.easeInOut(duration: 0.95)) {
-            cameraPosition = .camera(targetCamera)
-            drawerPosition = .compact
-        }
-        if openDetail {
-            selectedServerID = server.id
-        }
+        fly(to: targetCamera, duration: 0.90, detail: openDetail ? .server(server.id) : nil)
+        drawerPosition = .compact
     }
 
     func resetGlobeCamera(viewportAspectRatio: Double = 393.0 / 852.0) {
         HapticService.impact(.soft)
         let targets = filteredServers.isEmpty ? servers : filteredServers
         let targetCamera = Self.makeOverviewCamera(for: targets, viewportAspectRatio: viewportAspectRatio)
-        recordObservedCamera(targetCamera, persistImmediately: true)
-        withAnimation(.easeInOut(duration: 0.85)) {
-            cameraPosition = .camera(targetCamera)
-        }
+        fly(to: targetCamera, duration: 1.05)
     }
 
-    func focusOnUserLocation() {
+    func focusOnUserLocation(openDetail: Bool = false) {
         guard let userLocation else { return }
         HapticService.impact(.light)
         let targetCamera = MapCamera(
@@ -498,11 +536,26 @@ final class OrbitViewModel: ObservableObject {
             heading: 0,
             pitch: 32
         )
-        recordObservedCamera(targetCamera, persistImmediately: true)
-        withAnimation(.easeInOut(duration: 0.9)) {
-            cameraPosition = .camera(targetCamera)
-            drawerPosition = .compact
+        fly(to: targetCamera, duration: 0.88, detail: openDetail ? .userLocation : nil)
+        drawerPosition = .compact
+    }
+
+    private func fly(to camera: MapCamera, duration: TimeInterval, detail: GlobeDetail? = nil) {
+        // Recentring from an open sheet must not reopen it if dismissed during the flight.
+        cameraFlight = GlobeFlight(target: camera, duration: duration, detail: detail == presentedDetail ? nil : detail)
+    }
+
+    func finishFlight(_ flight: GlobeFlight, presentDetails: Bool = true) {
+        guard cameraFlight?.id == flight.id else { return }
+        if presentDetails, let detail = flight.detail {
+            presentedDetail = detail
         }
+        cameraFlight = nil
+    }
+
+    private func clearServerSelection() {
+        if case .server = cameraFlight?.detail { cameraFlight = nil }
+        if case .server = presentedDetail { presentedDetail = nil }
     }
 
     // MARK: - 用户自身地理位置（iPhone GPS / 本机公网 IP）
@@ -668,8 +721,8 @@ final class OrbitViewModel: ObservableObject {
 
             await MainActor.run {
                 guard let self else { return }
-                self.isProbingAll = false
                 if !Task.isCancelled {
+                    self.isProbingAll = false
                     HapticService.notification(.success)
                     self.showToast(
                         L10n.tr("toast.probe_all_done", self.onlineCount, self.totalCount),
@@ -745,7 +798,7 @@ final class OrbitViewModel: ObservableObject {
         singleProbeTasks[id] = nil
         probeRecords[id] = nil
         if selectedServerID == id {
-            selectedServerID = nil
+            clearServerSelection()
         }
         persistServers()
         HapticService.notification(.warning)
@@ -768,7 +821,7 @@ final class OrbitViewModel: ObservableObject {
             probeRecords[id] = nil
         }
         if let selectedServerID, removedIDs.contains(selectedServerID) {
-            self.selectedServerID = nil
+            clearServerSelection()
         }
         persistServers()
         HapticService.notification(.success)
@@ -815,10 +868,11 @@ final class OrbitViewModel: ObservableObject {
         switch mode {
         case .replace:
             globalProbeTask?.cancel()
+            isProbingAll = false
             for task in singleProbeTasks.values { task.cancel() }
             singleProbeTasks.removeAll()
             probeRecords.removeAll()
-            selectedServerID = nil
+            clearServerSelection()
             servers = incoming
         case .append:
             var existingIDs = Set(servers.map(\.id))
@@ -911,9 +965,15 @@ final class OrbitViewModel: ObservableObject {
 
     // MARK: - 按公网 IP 自动地理定位
 
+    func makeServerForm(server: ServerNode? = nil) -> ServerFormViewModel {
+        ServerFormViewModel(server: server, geoLocator: geoLocator) { [weak self] locating in
+            self?.editorLookups += locating ? 1 : -1
+        }
+    }
+
     func relocateServerByIP(_ server: ServerNode) async {
-        relocatingServerID = server.id
-        defer { relocatingServerID = nil }
+        guard relocatingServerIDs.insert(server.id).inserted else { return }
+        defer { relocatingServerIDs.remove(server.id) }
 
         do {
             let geo = try await geoLocator.locate(hostOrIP: server.ipAddress)
@@ -941,6 +1001,7 @@ final class OrbitViewModel: ObservableObject {
     }
 
     func relocateAllServersByIP() async {
+        guard !isRelocatingAll else { return }
         guard !servers.isEmpty else {
             showToast(L10n.tr("toast.no_servers_relocate"), icon: "exclamationmark.circle.fill", tint: .orange)
             return

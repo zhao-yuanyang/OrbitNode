@@ -249,7 +249,7 @@ struct SettingsSheet: View {
     }
 
     private var appMarketingVersion: String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.1.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.1.1"
     }
 
     private func settingsLink(_ key: String, icon: String, detail: String? = nil, action: @escaping () -> Void) -> some View {

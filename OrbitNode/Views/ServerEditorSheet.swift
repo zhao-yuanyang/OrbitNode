@@ -2,12 +2,14 @@ import SwiftUI
 
 struct ServerEditorSheet: View {
     @StateObject var viewModel: ServerFormViewModel
+    var billingViewModel: CloudBillingViewModel? = nil
     let onSave: (ServerNode) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var languageManager: LanguageManager
     @State private var isShowingRegionPicker = false
     @State private var isShowingValidationAlert = false
+    @State private var credentialsProvider: CloudProvider?
 
     private let quickPorts = [22, 443, 80, 8080]
     private let quickMemoryOptions = ["1", "2", "4", "8", "16"]
@@ -23,7 +25,23 @@ struct ServerEditorSheet: View {
                     }
                 }
 
-                OrbitFormSection(title: L10n.tr("editor.section.basic"), icon: "server.rack") {
+                if let billingViewModel {
+                    OrbitFormSection(
+                        title: L10n.tr("editor.section.cloud_sync"),
+                        icon: "icloud.and.arrow.down",
+                        footer: L10n.tr("editor.cloud_sync_footer")
+                    ) {
+                        EditorCloudSyncRow(billingViewModel: billingViewModel) {
+                            HapticService.selection()
+                            credentialsProvider = viewModel.provider
+                        }
+                    }
+                }
+
+                OrbitFormSection(
+                    title: L10n.tr(billingViewModel != nil ? "editor.section.manual_basic" : "editor.section.basic"),
+                    icon: "server.rack"
+                ) {
                     HStack(spacing: 12) {
                         ProviderIcon(provider: viewModel.provider, size: 46)
                         VStack(alignment: .leading, spacing: 5) {
@@ -235,6 +253,11 @@ struct ServerEditorSheet: View {
                     viewModel.applyPreset(preset)
                 }
             }
+            .sheet(item: $credentialsProvider) { provider in
+                if let billingViewModel {
+                    CloudCredentialsSheet(billingViewModel: billingViewModel, initialProvider: provider)
+                }
+            }
             .alert(L10n.tr("editor.alert_invalid_title"), isPresented: $isShowingValidationAlert) {
                 Button(L10n.tr("common.ok"), role: .cancel) {}
             } message: {
@@ -313,6 +336,47 @@ private struct QuickValues: View {
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+private struct EditorCloudSyncRow: View {
+    @ObservedObject var billingViewModel: CloudBillingViewModel
+    let onOpenCredentials: () -> Void
+
+    var body: some View {
+        let configured = billingViewModel.configuredProviderNames
+        Button(action: onOpenCredentials) {
+            HStack(spacing: 12) {
+                Image(systemName: "key.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 38, height: 38)
+                    .background(
+                        Color.accentColor.opacity(0.14),
+                        in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    )
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.tr("creds.title"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                    Text(
+                        configured.isEmpty
+                            ? L10n.tr("editor.cloud_sync_subtitle")
+                            : configured.joined(separator: " · ")
+                    )
+                    .font(.caption)
+                    .foregroundStyle(configured.isEmpty ? OrbitStyle.muted : Color.accentColor)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(OrbitStyle.muted)
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
