@@ -1,13 +1,13 @@
-# OrbitNode — iOS 3D 虚拟服务器地球仪与云账单面板
+# OrbitNode — iOS & Android 3D 虚拟服务器地球仪与云账单面板
 
 [English](README.md) | **简体中文**
 
-一款原生 SwiftUI + MapKit（iOS 17.0+）iPhone 应用，在可交互的 3D 卫星地球上直观展示你租用的全球 VPS / 云主机分布、用户当前地理位置、实时 TCP 连通性与延迟、硬件配置、账单续费提醒，并原生支持 **AWS / GCP / Microsoft Azure（国际版 & 中国版世纪互联）/ 阿里云 / DigitalOcean / Vultr** 账单查询与服务器一键同步。
+一款原生 **iOS（SwiftUI + MapKit，iOS 17.0+）** 与 **Android（Kotlin + Jetpack Compose + OpenGL ES 3.0，Android 8.0+）** 双端应用，在可交互的 3D 卫星地球上直观展示你租用的全球 VPS / 云主机分布、用户当前地理位置、实时 TCP 连通性与延迟、硬件配置、账单续费提醒，并原生支持 **AWS / GCP / Microsoft Azure（国际版 & 中国版世纪互联）/ 阿里云 / DigitalOcean / Vultr** 账单查询与服务器一键同步。
 
-- **零第三方依赖**：仅使用 Apple 原生框架（`SwiftUI`、`MapKit`、`CoreLocation`、`Network`、`CryptoKit`、`Security`、`Foundation`、`UIKit`），Xcode 开箱即编译。
-- **免费 Apple ID 自签名兼容**：不依赖 Push Notifications、CloudKit、App Groups 等任何付费 Capability。
-- **中英双语界面（`zh-Hans` & `en`）**：默认自动跟随 iPhone 系统语言，也支持在「设置」中一键即时切换「跟随系统 / 简体中文 / English」。
-- **纯本地隐私存储**：服务器列表保存在本地 JSON 文件；云厂商 API Token / 私钥加密存储在 iPhone **Keychain** 中，导出 JSON 备份绝不包含任何密钥。
+- **轻量原生架构 & 零地图密钥**：iOS 端仅使用 Apple 原生框架（`SwiftUI`、`MapKit`、`CoreLocation`、`Network`、`CryptoKit`、`Security`、`Foundation`、`UIKit`），零第三方依赖；Android 端采用纯 Kotlin + Jetpack Compose 与自研 OpenGL ES 3.0 3D 卫星地球（免密钥 `Esri World Imagery` 瓦片 + 离线暗黑程序化地球回退），无需申请任何 Google Maps / Mapbox 密钥。
+- **免费自签名与直接安装**：iOS 端不依赖 Push Notifications、CloudKit、App Groups 等付费 Capability（免费 Apple ID 即可自签名）；Android 端可通过 Android Studio 或 Gradle 直接编译安装 APK。
+- **中英双语界面（`zh-Hans` & `en`）**：默认自动跟随设备系统语言，也支持在「设置」中一键即时切换「跟随系统 / 简体中文 / English」。
+- **纯本地隐私存储**：服务器列表保存在本地 JSON 文件；云厂商 API Token / 私钥加密存储在 iOS **Keychain** / **Android Keystore** 中，导出 JSON 备份绝不包含任何密钥。
 
 ---
 
@@ -37,7 +37,7 @@ OrbitNode 采用 **语义化版本号（SemVer `MAJOR.MINOR.PATCH`）** + **轨�
 | 版本号 | 代号 | 含义 | 状态 |
 | :--- | :--- | :--- | :--- |
 | **`v1.0.x`** | **`Kármán`**（卡门线） | 海拔 100 km 大气层与太空分界线，初代正式入轨 | 已发布 (`v1.0.1`) |
-| **`v1.1.x`** | **`Perigee`**（近地点） | 轨道最贴近地球的精细打磨与效率提升 | **当前版本 (`v1.1.1`)** |
+| **`v1.1.x`** | **`Perigee`**（近地点） | 轨道最贴近地球的精细打磨、效率提升与 Android 双端对齐 | **当前版本 (`v1.1.2`)** |
 | **`v1.2.x`** | **`Apogee`**（远地点） | 轨道远端视野拓展与监控/分析增强 | 规划中 |
 | **`v1.3.x`** | **`Helios`**（太阳同步轨道） | 全天候光照同步与自动化能力演进 | 规划中 |
 | **`v2.0.x`** | **`Lagrange`**（拉格朗日点） | 跨代架构与多维空间体验升级 | 远景规划 |
@@ -66,7 +66,15 @@ OrbitNode/
 │       ├── Assets.xcassets         # OrbitNode-Minimal 1024×1024 AppIcon 与主题色
 │       ├── zh-Hans.lproj/Localizable.strings
 │       └── en.lproj/Localizable.strings
-└── OrbitNodeTests/                 # 34 项单元测试，覆盖启动与加载动画、用户位置、Azure 国际/中国版、抽屉、相机、双语、IP 定位、云 API 与存储
+├── OrbitNodeTests/                 # 34 项 iOS 单元测试，覆盖启动与加载动画、用户位置、Azure 国际/中国版、抽屉、相机、双语、IP 定位、云 API 与存储
+└── android/                        # 原生 Android 客户端（Kotlin + Jetpack Compose + OpenGL ES 3.0，API 26+）
+    ├── app/src/main/kotlin/com/orbitnode/app/
+    │   ├── globe/                  # 自研 OpenGL ES 3.0 3D 卫星地球、相机飞行与瓦片缓存
+    │   ├── models/                 # Kotlinx Serialization 数据模型、账单模型与全球机房坐标库
+    │   ├── services/               # TCP 探测、IP 定位、用户定位、本地化、Android Keystore 与 6 家云 API 客户端
+    │   ├── viewmodels/             # 基于 Coroutines 的地球、表单与云账单 ViewModel
+    │   └── ui/                     # Compose Material 3 页面、开屏动画、三档抽屉与状态栏组件
+    └── app/src/test/               # 16 组 Android JUnit 单元测试，与 iOS 核心/地球/云 API/双语测试对齐
 ```
 
 ---
@@ -95,6 +103,23 @@ OrbitNode/
    - 首次打开若提示未受信任的开发者，在 iPhone **`设置 -> 通用 -> VPN 与设备管理`** 中点击你的 Apple ID 并选择 **`信任`**。
 
 > 免费 Apple ID 自签名有效期为 **7 天**，到期后重新连接 Mac 在 Xcode 中按 `⌘ + R` 覆盖安装即可续期，**本地服务器数据与 Keychain 凭据不会丢失**。
+
+---
+
+## 编译与运行 Android 客户端
+
+### 环境要求
+- **Android Studio**（或 JDK 17+ 与 Android SDK Platform 37）
+- 运行 **Android 8.0+（API 26+）** 且支持 OpenGL ES 3.0 的设备或模拟器
+
+### 构建步骤
+1. 使用 **Android Studio** 打开 `android/` 目录，或在终端执行：
+   ```bash
+   cd android
+   ./gradlew testDebugUnitTest      # 运行全部 16 组 JUnit 单元测试
+   ./gradlew assembleDebug          # 构建 Debug APK（或 assembleRelease 构建正式包）
+   ```
+2. 直接在 Android Studio 运行或安装生成的 APK 到手机，无需配置 Google Maps / Mapbox 密钥或 GMS 服务。
 
 ---
 

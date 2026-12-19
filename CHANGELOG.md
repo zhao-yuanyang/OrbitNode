@@ -5,6 +5,18 @@ Versioning follows [Semantic Versioning](https://semver.org/) paired with the **
 
 ---
 
+## [1.1.2] "Perigee" — 2026-12-19
+
+### Added
+- **Native Android Client (`android/`, Android 8.0+ / API 26+)**: Built a full-featured Kotlin + Jetpack Compose (Material 3) Android app with feature parity to iOS `v1.1.1`.
+  - **Custom OpenGL ES 3.0 3D Satellite Globe**: Hardware-accelerated 3D Earth (`OrbitGlobeView`, `GlobeRenderer`, `TileCacheManager`) streaming zero-key Esri World Imagery satellite tiles with local disk cache and procedural dark-tech Earth fallback, smooth great-circle / antimeridian flight curves, spherical centroid auto-fit, and exact pin dot-center projection.
+  - **UI & Launch Experience**: Ported the cold-launch orbital reveal animation (`LaunchSplashOverlay`), top-bar rotating telemetry logo with tap-to-probe ripple, 3-detent server drawer (`compact` / `preview` / `expanded`), dark/mint palette, and bilingual UI (`zh-Hans` & `en`) with live in-app switching.
+  - **My Location, TCP Probing & RFC 8805 GeoIP**: Supports Android GPS/network location & local public IP user beacon with Haversine distance to the nearest node, concurrent agentless TCP handshake RTT probes, and cache-bypassing multi-source GeoIP (`ipinfo.io` → `api.ipapi.is` → `ipwho.is` → `get.geojs.io`).
+  - **Native Multi-Cloud Billing & Server Sync (`Android Keystore`)**: AES-GCM Keystore-backed credential storage and native clients for all 6 providers — **AWS** (SigV4 EC2/Lightsail/Cost Explorer), **GCP** (RS256 JWT Compute Engine + BigQuery billing), **Microsoft Azure Global & China 21Vianet** (Entra ID OAuth2 Cost Management + ARM VM sync), **Alibaba Cloud** (ACS3 BSS/ECS/SWAS), **DigitalOcean**, and **Vultr** — plus Auto-Sync Cloud Credentials at the top of Add Server and resilient JSON backup/import.
+  - **Automated Android Unit Tests (`OrbitNodeAndroidTests`)**: Added 16 JUnit test suites covering renewal boundaries, persistence, JSON round-trip, form validation, drawer detents, launch phases, 3D globe camera/projection, user location, GeoIP priority/deduplication, all 6 cloud signers/parsers, and bilingual localization parity.
+
+---
+
 ## [1.1.1] "Perigee" — 2026-12-18
 
 ### Added

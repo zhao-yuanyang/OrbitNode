@@ -1,13 +1,13 @@
-# OrbitNode — iOS 3D Virtual Server Globe & Cloud Billing Panel
+# OrbitNode — iOS & Android 3D Virtual Server Globe & Cloud Billing Panel
 
 **English** | [简体中文](README_zh.md)
 
-**OrbitNode** is a native iOS 17.0+ SwiftUI + MapKit application that visualizes your global VPS and cloud servers on an interactive 3D satellite Earth — complete with live TCP latency probes, public IP & iPhone GPS user location, renewal reminders, and native multi-cloud billing & instance sync for **AWS, GCP, Microsoft Azure (Global & China 21Vianet), Alibaba Cloud, DigitalOcean, and Vultr**.
+**OrbitNode** is a native **iOS (SwiftUI + MapKit, iOS 17.0+)** and **Android (Kotlin + Jetpack Compose + OpenGL ES 3.0, Android 8.0+)** application that visualizes your global VPS and cloud servers on an interactive 3D satellite Earth — complete with live TCP latency probes, public IP & device GPS user location, renewal reminders, and native multi-cloud billing & instance sync for **AWS, GCP, Microsoft Azure (Global & China 21Vianet), Alibaba Cloud, DigitalOcean, and Vultr**.
 
-- **Zero Third-Party Dependencies**: Built exclusively with Apple native frameworks (`SwiftUI`, `MapKit`, `CoreLocation`, `Network`, `CryptoKit`, `Security`, `Foundation`, `UIKit`) — opens and compiles in Xcode out of the box.
-- **Free Apple ID Self-Signing Compatible**: Requires no paid Apple Developer entitlements (no Push Notifications, CloudKit, or App Groups).
-- **Bilingual UI (`en` & `zh-Hans`)**: Automatically follows your iPhone system language, with an instant in-app switcher (`Follow System` / `简体中文` / `English`).
-- **Local-Only Privacy**: Server data is stored locally as JSON on your device; cloud API tokens and private keys are encrypted in iOS **Keychain** and are never exported in JSON backups.
+- **Minimal Native Architecture & Zero Map Keys**: The iOS app uses exclusively Apple native frameworks (`SwiftUI`, `MapKit`, `CoreLocation`, `Network`, `CryptoKit`, `Security`, `Foundation`, `UIKit`) with zero third-party dependencies; the Android app uses pure Kotlin + Jetpack Compose + a custom OpenGL ES 3.0 globe (`Esri World Imagery` zero-key satellite tiles with procedural fallback) and standard JDK/AndroidX crypto — no Mapbox/Google Maps API keys required.
+- **Free Self-Signing & Side-Loading Ready**: iOS requires no paid Apple Developer entitlements (free personal Apple ID works); Android builds a standalone APK directly via Android Studio or Gradle.
+- **Bilingual UI (`en` & `zh-Hans`)**: Automatically follows your device system language, with an instant in-app switcher (`Follow System` / `简体中文` / `English`).
+- **Local-Only Privacy**: Server data is stored locally as JSON on your device; cloud API tokens and private keys are encrypted in iOS **Keychain** / **Android Keystore** and are never exported in JSON backups.
 
 ---
 
@@ -37,7 +37,7 @@ OrbitNode follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH
 | Version | Codename | Meaning | Status |
 | :--- | :--- | :--- | :--- |
 | **`v1.0.x`** | **`Kármán`** | The Kármán line (100 km) — initial orbital launch | Released (`v1.0.1`) |
-| **`v1.1.x`** | **`Perigee`** | Closest orbital point — polish & efficiency | **Current (`v1.1.1`)** |
+| **`v1.1.x`** | **`Perigee`** | Closest orbital point — polish, efficiency & Android parity | **Current (`v1.1.2`)** |
 | **`v1.2.x`** | **`Apogee`** | Highest orbital view — expanded insights | Planned |
 | **`v1.3.x`** | **`Helios`** | Sun-synchronous orbit — continuous telemetry | Planned |
 | **`v2.0.x`** | **`Lagrange`** | Next-generation spatial architecture | Future |
@@ -66,7 +66,15 @@ OrbitNode/
 │       ├── Assets.xcassets         # OrbitNode-Minimal 1024x1024 AppIcon & AccentColor
 │       ├── en.lproj/Localizable.strings
 │       └── zh-Hans.lproj/Localizable.strings
-└── OrbitNodeTests/                 # 34 unit tests covering launch and loading, user location, Azure Global/China, drawer, camera, localization, GeoIP, cloud APIs & storage
+├── OrbitNodeTests/                 # 34 iOS unit tests covering launch, user location, Azure Global/China, drawer, camera, localization, GeoIP, cloud APIs & storage
+└── android/                        # Native Android client (Kotlin + Jetpack Compose + OpenGL ES 3.0, API 26+)
+    ├── app/src/main/kotlin/com/orbitnode/app/
+    │   ├── globe/                  # Custom OpenGL ES 3.0 3D satellite globe, camera flights & tile cache
+    │   ├── models/                 # Kotlinx Serialization models, billing DTOs & region coordinate maps
+    │   ├── services/               # TCP probe, GeoIP, User Location, l10n, Android Keystore & 6 cloud API clients
+    │   ├── viewmodels/             # Coroutine-backed Orbit, ServerForm & CloudBilling ViewModels
+    │   └── ui/                     # Compose Material 3 screens, launch reveal, 3-detent drawer & components
+    └── app/src/test/               # 16 Android JUnit suites matching iOS core, globe, cloud & l10n coverage
 ```
 
 ---
@@ -95,6 +103,23 @@ OrbitNode/
    - On first launch, go to iPhone **`Settings -> General -> VPN & Device Management`**, tap your Apple ID, and tap **Trust**.
 
 > Free Apple ID self-signed apps expire after **7 days**. Simply reconnect your iPhone and press `⌘ + R` in Xcode to re-sign — **all local server data and Keychain credentials are preserved**.
+
+---
+
+## Build & Run on Android
+
+### Requirements
+- **Android Studio** (or JDK 17+ with Android SDK platform 37)
+- Android device or emulator running **Android 8.0+ (API 26+)** with OpenGL ES 3.0 support
+
+### Steps
+1. Open the `android/` directory in **Android Studio**, or build from the command line:
+   ```bash
+   cd android
+   ./gradlew testDebugUnitTest      # Run all 16 JUnit test suites
+   ./gradlew assembleDebug          # Build debug APK (or assembleRelease for release)
+   ```
+2. Install the generated APK onto your device (or run directly from Android Studio). No map SDK keys or Play Services configuration are required.
 
 ---
 

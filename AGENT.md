@@ -1,6 +1,6 @@
 # AGENT.md — OrbitNode Engineering Guide for AI Coding Agents
 
-This file defines the architecture, hard engineering constraints, subtle pitfalls, and verification workflows for **OrbitNode** (native iOS 3D virtual server globe & multi-cloud billing panel). Read this before making any changes.
+This file defines the architecture, hard engineering constraints, subtle pitfalls, and verification workflows for **OrbitNode** (native iOS & Android 3D virtual server globe & multi-cloud billing panel). Read this before making any changes.
 
 ---
 
@@ -106,7 +106,7 @@ OrbitNode/
 ### 3.7 Versioning & Orbital Altitude Codename System
 - OrbitNode follows **Semantic Versioning (`MAJOR.MINOR.PATCH`)** paired with the **Orbital Altitude Codename System**:
   - `v1.0.x` — **`Kármán`** (Kármán line, initial orbital launch)
-  - `v1.1.x` — **`Perigee`** (current release `v1.1.1`)
+  - `v1.1.x` — **`Perigee`** (current release `v1.1.2`)
   - `v1.2.x` — **`Apogee`**
   - `v1.3.x` — **`Helios`**
   - `v2.0.x` — **`Lagrange`**
@@ -153,3 +153,10 @@ Find an available iPhone simulator UUID via `simctl list devices available`, the
 ```
 
 All tests in `OrbitNodeTests` must pass with **0 failures** and **0 Swift compiler warnings** before concluding work.
+
+### Android Client Verification (`android/`)
+The native Android client lives under `android/` (Kotlin + Jetpack Compose + OpenGL ES 3.0, API 26+, Android Keystore, zero map SDK keys). Run unit tests before committing Android changes:
+```bash
+cd android && ./gradlew testDebugUnitTest
+```
+Keep `android/app/build.gradle.kts` (`versionCode` / `versionName`), `android/.gitignore` (never commit `app/release/`, `*.apk`, `*.dm`, `.gradle/`, `.kotlin/`, `local.properties`), and `OrbitNodeAndroidTests` clean and passing.
